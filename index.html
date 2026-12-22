@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v04</title>
+<title>Tender Radar v05</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tender Radar">
@@ -140,7 +140,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v04</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v05</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -166,7 +166,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v04";
+var VER="Tender Radar v05";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
 // This app keeps its data in its own document "tr-data" inside the owner's private area. It never reads or writes any other document.
@@ -204,7 +204,7 @@ function start(user){
  REF.onSnapshot(function(q){
   if(q.metadata&&q.metadata.hasPendingWrites)return;
   if(!q.exists){S=seed();save();render();return}
-  try{var d=JSON.parse((q.data()||{}).j||"{}");if(d&&d.tenders){S=d;if(!S.library)S.library=[];render();setSync("Saved",true);if(!AUTO){AUTO=true;var L=radar().last;if(!L||Date.now()-new Date(L)>20*36e5)setTimeout(function(){scan(true)},1500)}}}catch(e){toast("Could not read the data")}
+  try{var d=JSON.parse((q.data()||{}).j||"{}");if(d&&d.tenders){S=d;if(!S.library)S.library=[];render();setSync("Saved",true);if(!AUTO){AUTO=true;var L=radar().last;setTimeout(function(){scan(true)},1200)}}}catch(e){toast("Could not read the data")}
  },function(e){setSync("No access",false);toast("No access to the data: "+(e&&e.code||"error"))});
 }
 
@@ -268,26 +268,26 @@ var SCANNING=false;
 function rR(){
  var R=radar(),list=R.items.slice();
  var h='<h2>Radar<button class="info" data-tip="rtip">i</button></h2><p class="sub">New tenders found for the company, scored by AI. Add the good ones, dismiss the rest.</p>'+
- '<div class="tip" id="rtip">The radar reads free public sources (World Bank and the EU TED portal for now), keeps aviation notices that are still open, and asks Gemini to score each one against the company\'s services. It scans by itself when you open the app, once a day; tap Scan now any time. Nothing goes into Tenders until you tap Add.</div>'+
+ '<div class="tip" id="rtip">The radar robot reads free public sources (World Bank and the EU TED portal for now) every day at 8:00 Cairo time, keeps aviation notices that are still open, and asks Gemini to score each one against the company\'s services. Opening the app shows its latest finds; tap Scan now for a fresh look. Nothing goes into Tenders until you tap Add.</div>'+
  '<button class="scan" id="scan" type="button"'+(SCANNING?' disabled':'')+'>'+(SCANNING?'Scanning… (up to a minute)':'⟳ Scan now')+'</button>'+
  '<p class="src">'+(R.last?'Last scan: '+new Date(R.last).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+'<br>':'Not scanned yet<br>')+
  (R.sources||[]).map(function(x){return'<b>'+esc(x.name)+'</b> '+(x.ok?'✓ '+x.found+' open':'✗ '+esc(x.error||"error"))}).join(' · ')+(R.note?'<br>'+esc(R.note):'')+'</p>';
- h+=list.length?list.map(function(x){var n=dleft(x.deadline);return'<div class="card"><div class="row"><div class="main"><div class="ttl">'+esc(x.title)+'</div><div class="meta">'+esc(x.client)+(x.deadline?' · '+fd(x.deadline):'')+'</div><div class="pills"><span class="pill p-'+esc(x.fit)+'">'+esc(x.fit)+(x.fit=="Unscored"?'':' fit')+'</span><span class="pill">'+esc(x.source)+'</span>'+(x.type?'<span class="pill">'+esc(x.type)+'</span>':'')+'</div></div>'+(n!=null?'<div class="days '+(n<=7?"red":n<=21?"amb":"")+'"><b>'+n+'</b><span>days left</span></div>':'')+'</div>'+
+ h+=list.length?list.map(function(x){var n=dleft(x.deadline);return'<div class="card"><div class="row"><div class="main"><div class="ttl">'+esc(x.title)+'</div>'+(x.original&&x.original!==x.title?'<div class="meta" style="font-style:italic">'+esc(x.original)+'</div>':'')+'<div class="meta">'+esc(x.client)+(x.deadline?' · '+fd(x.deadline):' · deadline not given')+'</div><div class="pills"><span class="pill p-'+esc(x.fit)+'">'+esc(x.fit)+(x.fit=="Unscored"?'':' fit')+'</span><span class="pill">'+esc(x.source)+'</span>'+(x.type?'<span class="pill">'+esc(x.type)+'</span>':'')+'</div></div>'+(n!=null?'<div class="days '+(n<=7?"red":n<=21?"amb":"")+'"><b>'+n+'</b><span>days left</span></div>':'')+'</div>'+
   (x.why?'<div class="why"><i style="color:var(--mu);font-style:normal">Why:</i> '+esc(x.why)+'</div>':'')+
   '<div class="acts"><button type="button" class="yes" data-ra="'+esc(x.id)+'">Add</button>'+(x.link?'<a href="'+esc(x.link)+'" target="_blank" rel="noopener">Open ↗</a>':'')+'<button type="button" data-rd="'+esc(x.id)+'">Dismiss</button></div></div>'}).join(''):'<div class="empty">'+(R.last?"No new matches. The radar will look again tomorrow.":"Tap Scan now to look for tenders.")+'</div>';
  $("v-r").innerHTML=h;
  var b=$("b-r");b.textContent=list.length;b.classList.toggle("on",list.length>0);
 }
 function scan(auto){
- if(SCANNING||!S)return;SCANNING=true;rR();var R=radar();
+ if(SCANNING||!S)return;if(!auto)SCANNING=true;rR();var R=radar();
  var seen=R.seen.concat(R.items.map(function(x){return x.id}));
- fetch(RADAR_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({seen:seen.slice(-3000)})})
+ fetch(RADAR_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({seen:seen.slice(-3000),mode:auto?"latest":"live"})})
  .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||("HTTP "+r.status));return d})})
  .then(function(d){var R=radar(),have={};R.items.forEach(function(x){have[x.id]=1});R.seen.forEach(function(k){have[k]=1});
   var added=0;(d.items||[]).forEach(function(x){if(!have[x.id]){R.items.push(x);added++}});
   var o={High:0,Medium:1,Low:2};R.items.sort(function(a,b){return((o[a.fit]!=null?o[a.fit]:3)-(o[b.fit]!=null?o[b.fit]:3))||String(a.deadline).localeCompare(String(b.deadline))});
-  R.last=d.at||new Date().toISOString();R.sources=d.sources||[];R.note=d.scoreError?("AI scoring failed: "+d.scoreError+". Matches shown unscored."):(d.checked+" new aviation notices checked");
-  SCANNING=false;render();save();toast(added?added+" new match"+(added>1?"es":"")+" found":"No new matches")})
+  R.last=d.at||new Date().toISOString();R.sources=d.sources||[];R.note=d.scoreError?("AI scoring failed: "+d.scoreError+". Matches shown unscored."):((d.total!=null?d.total+" open aviation notices, ":"")+d.checked+" newly scored. The robot scans every day at 8:00.");
+  SCANNING=false;render();save();if(!auto||added)toast(added?added+" new match"+(added>1?"es":"")+" found":"No new matches")})
  .catch(function(e){SCANNING=false;rR();if(!auto)toast("Radar: "+(e&&e.message||"no connection"))});
 }
 function radarAdd(id){var R=radar(),x=R.items.filter(function(y){return y.id===id})[0];if(!x)return;

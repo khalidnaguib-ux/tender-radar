@@ -1,3 +1,5 @@
+import { DurableObject } from "cloudflare:workers";
+
 // Tender Radar – Cloudflare Worker
 // Reads free, public tender sources, keeps the aviation ones, and asks Gemini to score each one
 // against the company's services. Returns the matches to the Tender Radar app. Stores nothing.
@@ -20,7 +22,9 @@ const AVIA = /flight procedure|\bifp|\bpbn\b|rnav|\brnp\b|airspace|aeronautic|ob
 const MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
 
 const strip = s => String(s || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
-const day = d => { const x = new Date(d); return isNaN(x) ? "" : x.toISOString().slice(0, 10); };
+const day = d => { if (!d) return ""; const m = String(d).match(/\d{4}-\d{2}-\d{2}/); if (m) return m[0]; const x = new Date(d); return isNaN(x) ? "" : x.toISOString().slice(0, 10); };
+const TED_TYPES = { cn: "Tender", pin: "Prior notice", can: "Award", cm: "Change", qu: "Qualification system", veat: "Award", pmc: "Pre-market consultation" };
+const tedType = t => { const k = String(t || "").toLowerCase().split("-")[0]; return TED_TYPES[k] || t || ""; };
 const pick = v => { if (!v) return ""; if (typeof v === "string") return v; if (Array.isArray(v)) return pick(v[0]);
   return pick(v.eng || v.ENG || v.en || Object.values(v)[0]); };
 
@@ -56,17 +60,18 @@ async function ted() {
   const query = "(" + words.map(w => `FT~("${w}")`).join(" OR ") + `) AND PD>=${since}`;
   const r = await fetch("https://api.ted.europa.eu/v3/notices/search", {
     method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
-    body: JSON.stringify({ query, fields: ["publication-number", "notice-title", "buyer-name", "buyer-country", "deadline-receipt-tender-date-lot", "notice-type"],
+    body: JSON.stringify({ query, fields: ["publication-number", "notice-title", "buyer-name", "buyer-country", "deadline-receipt-tender-date-lot", "deadline-receipt-request-date-lot", "deadline-date-lot", "notice-type"],
       limit: 100, page: 1, scope: "ACTIVE", paginationMode: "PAGE_NUMBER" }),
   });
   if (!r.ok) throw new Error("TED " + r.status + " " + (await r.text()).slice(0, 120));
   const d = await r.json(), today = new Date().toISOString().slice(0, 10), out = [];
   for (const n of d.notices || []) {
     const pn = n["publication-number"]; if (!pn) continue;
-    const dl = day(pick(n["deadline-receipt-tender-date-lot"]));
+    if (/^(can|veat)/i.test(pick(n["notice-type"]))) continue;
+    const dl = day(pick(n["deadline-receipt-tender-date-lot"]) || pick(n["deadline-receipt-request-date-lot"]) || pick(n["deadline-date-lot"]));
     if (dl && dl < today) continue;
     out.push({ id: "ted-" + pn, source: "EU TED", title: strip(pick(n["notice-title"])), client: [strip(pick(n["buyer-name"])), pick(n["buyer-country"])].filter(Boolean).join(" · "),
-      country: pick(n["buyer-country"]), type: pick(n["notice-type"]), deadline: dl, funding: "", link: "https://ted.europa.eu/en/notice/-/detail/" + pn, text: "" });
+      country: pick(n["buyer-country"]), type: tedType(pick(n["notice-type"])), deadline: dl, funding: "", link: "https://ted.europa.eu/en/notice/-/detail/" + pn, text: "" });
   }
   return out;
 }
@@ -97,9 +102,9 @@ async function score(items, env) {
   for (let i = 0; i < items.length; i += 30) {
     const batch = items.slice(i, i + 30).map(x => ({ id: x.id, title: x.title, client: x.client, type: x.type, project: x.project || "", text: (x.text || "").slice(0, 400) }));
     const body = {
-      contents: [{ role: "user", parts: [{ text: PROFILE + "\n\nScore each tender below for how well it matches this company's services. fit: High = core service, Medium = related or as a partner, Low = small part fits, None = not a fit. why: one short English sentence naming the matching service, or why not.\n\n" + JSON.stringify(batch) }] }],
+      contents: [{ role: "user", parts: [{ text: PROFILE + "\n\nScore each tender below for how well it matches this company's services. fit: High = core service, Medium = related or as a partner, Low = small part fits, None = not a fit. why: one short English sentence naming the matching service, or why not. en: the tender title as a short, clear English title (max 12 words), translated if needed.\n\n" + JSON.stringify(batch) }] }],
       generationConfig: { temperature: 0, responseMimeType: "application/json",
-        responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, fit: { type: "STRING", enum: ["High", "Medium", "Low", "None"] }, why: { type: "STRING" } }, required: ["id", "fit", "why"] } } },
+        responseSchema: { type: "ARRAY", items: { type: "OBJECT", properties: { id: { type: "STRING" }, fit: { type: "STRING", enum: ["High", "Medium", "Low", "None"] }, why: { type: "STRING" }, en: { type: "STRING" } }, required: ["id", "fit", "why", "en"] } } },
     };
     let done = false;
     for (const model of models) {
@@ -120,7 +125,38 @@ async function score(items, env) {
   return scores;
 }
 
+export class RadarStore extends DurableObject {
+  async get(k) { return (await this.ctx.storage.get(k)) ?? null; }
+  async put(k, v) { await this.ctx.storage.put(k, v); }
+}
+
+// One scan: read the sources, score only notices not scored before (scores are kept), save the result.
+async function runScan(env) {
+  const store = env.STORE.get(env.STORE.idFromName("main"));
+  const sources = [];
+  let all = [];
+  for (const [name, fn] of [["World Bank", worldBank], ["EU TED", ted]]) {
+    try { const r = await fn(); sources.push({ name, ok: true, found: r.length }); all = all.concat(r); }
+    catch (e) { sources.push({ name, ok: false, error: String(e.message || e).slice(0, 160) }); }
+  }
+  const avia = all.filter(x => AVIA.test(x.title + " " + (x.project || "") + " " + (x.text || ""))).slice(0, 200);
+  const cache = (await store.get("scores")) || {};
+  const todo = avia.filter(x => !cache[x.id]).slice(0, 120);
+  let scoreError = "";
+  if (todo.length) { try { Object.assign(cache, await score(todo, env)); } catch (e) { scoreError = String(e.message || e); } }
+  const keep = {}; avia.forEach(x => { if (cache[x.id]) keep[x.id] = cache[x.id]; });
+  await store.put("scores", keep);
+  const order = { High: 0, Medium: 1, Low: 2 };
+  const items = avia.map(x => { const c = keep[x.id] || {}; return { ...x, original: x.title, title: c.en || x.title, fit: c.fit || (scoreError ? "Unscored" : "None"), why: c.why || "" }; })
+    .filter(x => x.fit !== "None").map(({ text, project, ...x }) => x)
+    .sort((a, b) => (order[a.fit] ?? 3) - (order[b.fit] ?? 3) || String(a.deadline || "9").localeCompare(String(b.deadline || "9")));
+  const result = { at: new Date().toISOString(), sources, checked: todo.length, total: avia.length, items, scoreError };
+  await store.put("latest", result);
+  return result;
+}
+
 export default {
+  async scheduled(event, env, ctx) { ctx.waitUntil(runScan(env)); },
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const ok = (env.ALLOWED_ORIGIN || "").split(",").map(s => s.trim()).includes(origin);
@@ -132,20 +168,9 @@ export default {
     if (!env.GEMINI_API_KEY) return json({ error: "missing GEMINI_API_KEY" }, 500);
     let body = {}; try { body = await request.json(); } catch (e) {}
     const seen = new Set(Array.isArray(body.seen) ? body.seen : []);
-
-    const sources = [];
-    let all = [];
-    for (const [name, fn] of [["World Bank", worldBank], ["EU TED", ted]]) {
-      try { const r = await fn(); sources.push({ name, ok: true, found: r.length }); all = all.concat(r); }
-      catch (e) { sources.push({ name, ok: false, error: String(e.message || e).slice(0, 160) }); }
-    }
-    const fresh = all.filter(x => !seen.has(x.id) && AVIA.test(x.title + " " + (x.project || "") + " " + (x.text || ""))).slice(0, 120);
-    let scores = {}, scoreError = "";
-    if (fresh.length) { try { scores = await score(fresh, env); } catch (e) { scoreError = String(e.message || e); } }
-    const order = { High: 0, Medium: 1, Low: 2 };
-    const items = fresh.map(x => ({ ...x, fit: (scores[x.id] || {}).fit || (scoreError ? "Unscored" : "None"), why: (scores[x.id] || {}).why || "" }))
-      .filter(x => x.fit !== "None").map(({ text, project, ...x }) => x)
-      .sort((a, b) => (order[a.fit] ?? 3) - (order[b.fit] ?? 3) || String(a.deadline).localeCompare(String(b.deadline)));
-    return json({ at: new Date().toISOString(), sources, checked: fresh.length, items, scoreError });
+    let r = null;
+    if (body.mode === "latest") r = await env.STORE.get(env.STORE.idFromName("main")).get("latest");
+    if (!r) r = await runScan(env);
+    return json({ ...r, items: (r.items || []).filter(x => !seen.has(x.id)) });
   },
 };
