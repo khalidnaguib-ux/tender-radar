@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v15</title>
+<title>Tender Radar v16</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tender Radar">
@@ -152,7 +152,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v15</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v16</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -181,7 +181,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v15";
+var VER="Tender Radar v16";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
 // This app keeps its data in its own document "tr-data" inside the owner's private area. It never reads or writes any other document.
@@ -298,7 +298,7 @@ function rR(){
  if(A&&A.summary){var sm=A.summary.replace(/^Subscriptions:\s*/,""),pi=sm.indexOf(" | Note: ");if(pi>=0){NOTE=sm.slice(pi+9);sm=sm.slice(0,pi)}sm.split("; ").forEach(function(kv){var i=kv.lastIndexOf(": ");if(i>0)ANS[kv.slice(0,i)]=kv.slice(i+2)})}
  function badge(v){return v==="Yes"?'<span class="pill" style="flex:none;background:#d9f2e3;color:#145c33">✓ Subscribed</span>':v==="No"?'<span class="pill" style="flex:none;background:#e7e8ea;color:#40454d">Not subscribed</span>':'<span class="pill" style="flex:none;opacity:.7">No answer yet</span>'}
  h+='<div class="grp">Sources</div><div class="card"><div class="ttl" style="margin-bottom:6px">Searched by the radar <span class="pill" style="background:#d9f2e3;color:#145c33;margin-left:4px">Free</span></div>'+
-  [["World Bank","World Bank"],["EU TED","EU TED"],["UNGM (UN, ICAO and others)","UNGM"],["UNDP","UNDP"]].map(function(x){var st=(R.sources||[]).filter(function(y){return y.name===x[1]})[0],t=!st?"Next scan at 8:00":st.ok?"✓ "+st.found+" open notices":"Couldn't read it this time";return'<div class="chk" style="padding:7px 2px"><span>'+esc(x[0])+'</span><span class="meta" style="margin:0;flex:none;'+(st&&!st.ok?'color:#b3261e':'')+'">'+esc(t)+'</span></div>'}).join('')+
+  [["World Bank","World Bank"],["EU TED","EU TED"],["UNGM (UN, ICAO and others)","UNGM"],["UNDP","UNDP"]].map(function(x){var st=(R.sources||[]).filter(function(y){return y.name===x[1]})[0],t=!st?"Next scan at 8:00":st.ok?"✓ "+st.found+" open notices":"Couldn't read it this time"+(st.error?" ("+st.error+")":"");return'<div class="chk" style="padding:7px 2px"><span>'+esc(x[0])+'</span><span class="meta" style="margin:0;flex:none;'+(st&&!st.ok?'color:#b3261e':'')+'">'+esc(t)+'</span></div>'}).join('')+
   '<div class="ttl" style="margin:14px 0 6px">Need a subscription or login <span class="pill" style="background:#fdf0d4;color:#6b4b00;margin-left:4px">Paid</span></div>'+
   (A&&A.at?'<p class="meta" style="margin:0 0 6px">Eng. Reda answered on '+esc(new Date(A.at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))+'</p>':'<p class="meta" style="margin:0 0 6px">Waiting for Eng. Reda\'s answers from the letter.</p>')+
   PAID.map(function(x){return'<div class="chk" style="padding:8px 2px;align-items:center"><span><b style="font-weight:600">'+esc(x[0])+'</b><br><span class="meta" style="margin:0">'+esc(x[1])+'</span></span>'+badge(ANS[x[2]])+'</div>'}).join('')+

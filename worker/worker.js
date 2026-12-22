@@ -109,18 +109,30 @@ async function undp() {
 async function ungm() {
   const words = ["airport", "aviation", "air navigation", "aeronautical", "airspace", "air traffic", "aerodrome", "heliport", "flight procedure", "obstacle"];
   const now = new Date(), d = `${String(now.getUTCDate()).padStart(2, "0")}-${Object.keys(MON)[now.getUTCMonth()].replace(/^./, c => c.toUpperCase())}-${now.getUTCFullYear()}`;
-  const today = now.toISOString().slice(0, 10), out = new Map(); let fails = 0, lastErr = "";
-  await Promise.all(words.map(async w => {
+  const today = now.toISOString().slice(0, 10), out = new Map(); let fails = 0, lastErr = "", rows = 0;
+  // UNGM wants the security code from its own page (and the cookie that goes with it) on every search.
+  const g = await fetch("https://www.ungm.org/Public/Notice", { headers: UA });
+  if (!g.ok) throw new Error("UNGM page " + g.status);
+  const page = await g.text();
+  const token = (page.match(/name="__RequestVerificationToken"[^>]*value="([^"]+)"/i) || page.match(/value="([^"]+)"[^>]*name="__RequestVerificationToken"/i) || [])[1];
+  if (!token) throw new Error("UNGM security code not found");
+  const sc = typeof g.headers.getSetCookie === "function" ? g.headers.getSetCookie() : [g.headers.get("set-cookie") || ""];
+  const cookie = sc.map(c => c.split(";")[0]).filter(Boolean).join("; ");
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  for (const w of words) {
     try {
-      const r = await fetch("https://www.ungm.org/Public/Notice/Search", {
-        method: "POST", headers: { ...UA, "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest", "Referer": "https://www.ungm.org/Public/Notice" },
-        body: JSON.stringify({ PageIndex: 0, PageSize: 50, Title: w, Description: "", Reference: "", PublishedFrom: "", PublishedTo: "", DeadlineFrom: d, DeadlineTo: "",
-          Countries: [], Agencies: [], UNSPSCs: [], NoticeTypes: [], SortField: "Deadline", SortAscending: true, isPicker: false, IsSustainable: false, IsActive: true,
+      const req = () => fetch("https://www.ungm.org/Public/Notice/Search", {
+        method: "POST", headers: { ...UA, "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest", "RequestVerificationToken": token, "Cookie": cookie,
+          "Origin": "https://www.ungm.org", "Referer": "https://www.ungm.org/Public/Notice" },
+        body: JSON.stringify({ PageIndex: 0, PageSize: 15, Title: w, Description: "", Reference: "", PublishedFrom: "", PublishedTo: "", DeadlineFrom: d, DeadlineTo: "",
+          Countries: [], Agencies: [], UNSPSCs: [], NoticeTypes: [], SortField: "DatePublished", SortAscending: false, isPicker: false, IsSustainable: false, IsActive: true,
           NoticeDisplayType: null, NoticeSearchTotalLabelId: "noticeSearchTotal", TypeOfCompetitions: [] }),
       });
+      let r = await req();
+      if (r.status === 429) { await wait(3000); r = await req(); }
       if (!r.ok) throw new Error("UNGM " + r.status);
       const html = await r.text();
-      const parts = html.split(/data-noticeid="/i).slice(1);
+      const parts = html.split(/data-noticeid="/i).slice(1); rows += parts.length;
       for (const p of parts) {
         const nid = (p.match(/^(\d+)/) || [])[1]; if (!nid) continue;
         const chunk = p.slice(0, 6000);
@@ -132,14 +144,17 @@ async function ungm() {
         const cells = [...chunk.matchAll(/<div[^>]*class="[^"]*tableCell[^"]*"[^>]*>([\s\S]*?)<\/div>/gi)].map(c => strip(c[1])).filter(Boolean);
         const agency = cells.find(c => /^[A-Z][A-Za-z\- ]{1,30}$/.test(c) && !/Deadline|Reference|Express/i.test(c)) || "";
         const country = (txt.match(/Beneficiary country or territory\s+(.+)$/i) || [])[1] || "";
+        if (/^UNDP$/i.test(agency)) continue;
         const id = "ungm-" + nid;
         out.set(id, { id, source: "UNGM" + (agency ? " · " + agency : ""), title, client: [agency, country].filter(Boolean).join(" · "), country,
           type: (txt.match(/\b(Request for (?:proposal|quotation|EOI|information)|Invitation to bid|Expression of interest|Call for proposal)/i) || [])[1] || "",
           deadline: dl, funding: agency, link: "https://www.ungm.org/Public/Notice/" + nid, text: ref ? "Ref " + ref : "" });
       }
     } catch (e) { fails++; lastErr = String(e.message || e); }
-  }));
+    await wait(400);
+  }
   if (fails === words.length) throw new Error(lastErr || "UNGM not reachable");
+  if (!rows) throw new Error("UNGM answered but listed no notices" + (lastErr ? " (" + lastErr + ")" : ""));
   return [...out.values()];
 }
 
