@@ -217,7 +217,7 @@ async function runScan(env) {
   const store = env.STORE.get(env.STORE.idFromName("main"));
   const sources = [];
   let all = [];
-  for (const [name, fn] of [["World Bank", worldBank], ["EU TED", ted], ["UNGM", ungm], ["UNDP", undp]]) {
+  for (const [name, fn] of [["World Bank", worldBank], ["EU TED", ted], ["UNDP", undp]]) {
     try { const r = await fn(); sources.push({ name, ok: true, found: r.length }); all = all.concat(r); }
     catch (e) { sources.push({ name, ok: false, error: String(e.message || e).slice(0, 160) }); }
   }
