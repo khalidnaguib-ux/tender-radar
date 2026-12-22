@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v10</title>
+<title>Tender Radar v11</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tender Radar">
@@ -123,6 +123,8 @@ h2{font-size:21px;margin:2px 0 2px}
 .acts{display:flex;gap:8px;margin-top:10px}
 .acts button,.acts a{flex:1;border:1px solid var(--bd);background:var(--fr);border-radius:11px;padding:9px;text-align:center;font-size:14px;color:var(--tx);text-decoration:none}
 .acts .yes{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700}
+.newb{background:#c53030;color:#fff;font-weight:700;letter-spacing:.4px}
+.card.isnew{border-color:#c53030;box-shadow:0 0 0 1px #c53030 inset}
 .p-Unscored{background:#e7e8ea;color:#40454d}
 .st{font-size:11.5px;padding:3px 8px;border-radius:999px;white-space:nowrap}
 .s-New{background:#dbeafe;color:#1e3a8a}.s-Contacted{background:#e0e7ff;color:#3730a3}.s-Qualified{background:#ede9fe;color:#5b21b6}.s-Proposal{background:#fef3c7;color:#78350f}.s-Negotiation{background:#ffedd5;color:#7c2d12}.s-Won{background:#d9f2e3;color:#145c33}.s-Lost{background:#e7e8ea;color:#40454d}
@@ -150,7 +152,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v10</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v11</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -179,7 +181,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v10";
+var VER="Tender Radar v11";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
 // This app keeps its data in its own document "tr-data" inside the owner's private area. It never reads or writes any other document.
@@ -287,7 +289,9 @@ function rR(){
  '<button class="scan" id="scan" type="button"'+(SCANNING?' disabled':'')+'>'+(SCANNING?'Scanning… (up to a minute)':'⟳ Scan now')+'</button>'+
  '<p class="src">'+(R.last?'Last scan: '+new Date(R.last).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+'<br>':'Not scanned yet<br>')+
  (R.sources||[]).map(function(x){return'<b>'+esc(x.name)+'</b> '+(x.ok?'✓ '+x.found+' open':'✗ '+esc(x.error||"error"))}).join(' · ')+(R.note?'<br>'+esc(R.note):'')+'</p>';
- h+=list.length?list.map(function(x){var n=dleft(x.deadline);return'<div class="card"><div class="row"><div class="main"><div class="ttl">'+esc(x.title)+'</div>'+(x.original&&x.original!==x.title?'<div class="meta" style="font-style:italic">'+esc(x.original)+'</div>':'')+'<div class="meta">'+esc(x.client)+(x.deadline?' · '+fd(x.deadline):' · deadline not given')+'</div><div class="pills"><span class="pill p-'+esc(x.fit)+'">'+esc(x.fit)+(x.fit=="Unscored"?'':' fit')+'</span><span class="pill">'+esc(x.source)+'</span>'+(x.type?'<span class="pill">'+esc(x.type)+'</span>':'')+'</div></div>'+(n!=null?'<div class="days '+(n<=7?"red":n<=21?"amb":"")+'"><b>'+n+'</b><span>days left</span></div>':'')+'</div>'+
+ var nN=list.filter(function(x){return R.newAt&&x.found===R.newAt}).length;if(nN)h+='<p class="src" style="color:var(--bad);font-weight:600">'+nN+' NEW from the scan of '+new Date(R.newAt).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+'</p>';
+ list.sort(function(a,b){return (b.found===R.newAt)-(a.found===R.newAt)});
+ h+=list.length?list.map(function(x){var n=dleft(x.deadline),isN=R.newAt&&x.found===R.newAt;return'<div class="card'+(isN?' isnew':'')+'"><div class="row"><div class="main"><div class="ttl">'+esc(x.title)+'</div>'+(x.original&&x.original!==x.title?'<div class="meta" style="font-style:italic">'+esc(x.original)+'</div>':'')+'<div class="meta">'+esc(x.client)+(x.deadline?' · '+fd(x.deadline):' · deadline not given')+'</div><div class="pills">'+(isN?'<span class="pill newb">NEW</span>':'')+'<span class="pill p-'+esc(x.fit)+'">'+esc(x.fit)+(x.fit=="Unscored"?'':' fit')+'</span><span class="pill">'+esc(x.source)+'</span>'+(x.type?'<span class="pill">'+esc(x.type)+'</span>':'')+'</div></div>'+(n!=null?'<div class="days '+(n<=7?"red":n<=21?"amb":"")+'"><b>'+n+'</b><span>days left</span></div>':'')+'</div>'+
   (x.why?'<div class="why"><i style="color:var(--mu);font-style:normal">Why:</i> '+esc(x.why)+'</div>':'')+
   '<div class="acts"><button type="button" class="yes" data-ra="'+esc(x.id)+'">Add</button>'+(x.link?'<a href="'+esc(x.link)+'" target="_blank" rel="noopener">Open ↗</a>':'')+'<button type="button" data-rd="'+esc(x.id)+'">Dismiss</button></div></div>'}).join(''):'<div class="empty">'+(R.last?"No new matches. The radar will look again tomorrow.":"Tap Scan now to look for tenders.")+'</div>';
  $("v-r").innerHTML=h;
@@ -299,7 +303,7 @@ function scan(auto){
  fetch(RADAR_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({seen:seen.slice(-3000),mode:auto?"latest":"live"})})
  .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||("HTTP "+r.status));return d})})
  .then(function(d){var R=radar(),have={};R.items.forEach(function(x){have[x.id]=1});R.seen.forEach(function(k){have[k]=1});
-  var added=0;(d.items||[]).forEach(function(x){if(!have[x.id]){R.items.push(x);added++}});
+  var added=0,at=d.at||new Date().toISOString();(d.items||[]).forEach(function(x){if(!have[x.id]){x.found=at;R.items.push(x);added++}});if(added)R.newAt=at;
   var o={High:0,Medium:1,Low:2};R.items.sort(function(a,b){return((o[a.fit]!=null?o[a.fit]:3)-(o[b.fit]!=null?o[b.fit]:3))||String(a.deadline).localeCompare(String(b.deadline))});
   R.last=d.at||new Date().toISOString();R.sources=d.sources||[];R.note=d.scoreError?("AI scoring failed: "+d.scoreError+". Matches shown unscored."):((d.total!=null?d.total+" open aviation notices, ":"")+d.checked+" newly scored. The robot scans every day at 8:00.");
   SCANNING=false;render();save();if(!auto||added)toast(added?added+" new match"+(added>1?"es":"")+" found":"No new matches")})
