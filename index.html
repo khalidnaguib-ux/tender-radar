@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v03</title>
+<title>Tender Radar v04</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tender Radar">
@@ -115,6 +115,15 @@ h2{font-size:21px;margin:2px 0 2px}
 .gate p{margin:0;color:#b9c4d4;font-size:14px;max-width:300px}
 .gate button{border:0;background:var(--acc);color:var(--accink);font-weight:700;border-radius:999px;padding:13px 26px;font-size:16px}
 .gate small{color:#8796ab;font-size:12px;position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 18px)}
+.scan{width:100%;border:0;border-radius:14px;background:var(--acc);color:var(--accink);font-weight:700;padding:12px;margin-bottom:10px}
+.scan:disabled{opacity:.6}
+.src{font-size:12.5px;color:var(--mu);margin:0 0 12px}
+.src b{color:var(--tx);font-weight:600}
+.why{font-size:13px;margin-top:7px}
+.acts{display:flex;gap:8px;margin-top:10px}
+.acts button,.acts a{flex:1;border:1px solid var(--bd);background:var(--fr);border-radius:11px;padding:9px;text-align:center;font-size:14px;color:var(--tx);text-decoration:none}
+.acts .yes{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700}
+.p-Unscored{background:#e7e8ea;color:#40454d}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 80px);background:#14181f;color:#fff;padding:9px 14px;border-radius:999px;font-size:13.5px;z-index:60;display:none;max-width:90%;text-align:center}
 .toast.on{display:block}
 </style>
@@ -131,10 +140,11 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v03</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v04</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
+ <section class="view" id="v-r"></section>
  <section class="view on" id="v-t"></section>
  <section class="view" id="v-c"></section>
  <section class="view" id="v-l"></section>
@@ -142,6 +152,7 @@ h2{font-size:21px;margin:2px 0 2px}
  <button class="add on" id="add" type="button" aria-label="Add">+</button>
 </main>
 <nav role="tablist">
+ <button data-v="r" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 12L5 5"/><path d="M19.07 4.93A10 10 0 1 1 4.93 19.07"/><path d="M16.24 7.76A6 6 0 1 1 7.76 16.24"/><circle cx="12" cy="12" r="1.5"/></svg>Radar<i class="bdg" id="b-r"></i></button>
  <button data-v="t" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/></svg>Tenders<i class="bdg" id="b-t"></i></button>
  <button data-v="c" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</button>
  <button data-v="l" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h5v16H4zM10 4h5v16h-5zM16 5l4 1-3 14-4-1"/></svg>Library<i class="bdg" id="b-l"></i></button>
@@ -155,13 +166,14 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v03";
+var VER="Tender Radar v04";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
 // This app keeps its data in its own document "tr-data" inside the owner's private area. It never reads or writes any other document.
 var DOC="tr-data";
+var RADAR_URL="https://tender-radar.gangahoria.workers.dev";
 var $=function(id){return document.getElementById(id)};
-var S=null, DB=null, UID=null, REF=null, saveT=null, view="t", tf="active", lf="all";
+var AUTO=false, S=null, DB=null, UID=null, REF=null, saveT=null, view="t", tf="active", lf="all";
 
 var FIT=["High","Medium","Low"];
 var STATUS=["Not started","Reviewing","Preparing","Submitted","Won","Lost","Missed","Skipped"];
@@ -192,7 +204,7 @@ function start(user){
  REF.onSnapshot(function(q){
   if(q.metadata&&q.metadata.hasPendingWrites)return;
   if(!q.exists){S=seed();save();render();return}
-  try{var d=JSON.parse((q.data()||{}).j||"{}");if(d&&d.tenders){S=d;if(!S.library)S.library=[];render();setSync("Saved",true)}}catch(e){toast("Could not read the data")}
+  try{var d=JSON.parse((q.data()||{}).j||"{}");if(d&&d.tenders){S=d;if(!S.library)S.library=[];render();setSync("Saved",true);if(!AUTO){AUTO=true;var L=radar().last;if(!L||Date.now()-new Date(L)>20*36e5)setTimeout(function(){scan(true)},1500)}}}catch(e){toast("Could not read the data")}
  },function(e){setSync("No access",false);toast("No access to the data: "+(e&&e.code||"error"))});
 }
 
@@ -251,7 +263,38 @@ function rK(){
   '</div><div class="addrow"><input placeholder="Add a document…" data-ai="'+t.id+'"><button data-ab="'+t.id+'" type="button">Add</button></div></div>'}).join(''):'<div class="empty">No active tenders.</div>';
  $("v-k").innerHTML=h;
 }
-function render(){if(!S)return;rT();rC();rL();rK()}
+function radar(){if(!S.radar)S.radar={last:"",items:[],seen:[],sources:[]};return S.radar}
+var SCANNING=false;
+function rR(){
+ var R=radar(),list=R.items.slice();
+ var h='<h2>Radar<button class="info" data-tip="rtip">i</button></h2><p class="sub">New tenders found for the company, scored by AI. Add the good ones, dismiss the rest.</p>'+
+ '<div class="tip" id="rtip">The radar reads free public sources (World Bank and the EU TED portal for now), keeps aviation notices that are still open, and asks Gemini to score each one against the company\'s services. It scans by itself when you open the app, once a day; tap Scan now any time. Nothing goes into Tenders until you tap Add.</div>'+
+ '<button class="scan" id="scan" type="button"'+(SCANNING?' disabled':'')+'>'+(SCANNING?'Scanning… (up to a minute)':'⟳ Scan now')+'</button>'+
+ '<p class="src">'+(R.last?'Last scan: '+new Date(R.last).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+'<br>':'Not scanned yet<br>')+
+ (R.sources||[]).map(function(x){return'<b>'+esc(x.name)+'</b> '+(x.ok?'✓ '+x.found+' open':'✗ '+esc(x.error||"error"))}).join(' · ')+(R.note?'<br>'+esc(R.note):'')+'</p>';
+ h+=list.length?list.map(function(x){var n=dleft(x.deadline);return'<div class="card"><div class="row"><div class="main"><div class="ttl">'+esc(x.title)+'</div><div class="meta">'+esc(x.client)+(x.deadline?' · '+fd(x.deadline):'')+'</div><div class="pills"><span class="pill p-'+esc(x.fit)+'">'+esc(x.fit)+(x.fit=="Unscored"?'':' fit')+'</span><span class="pill">'+esc(x.source)+'</span>'+(x.type?'<span class="pill">'+esc(x.type)+'</span>':'')+'</div></div>'+(n!=null?'<div class="days '+(n<=7?"red":n<=21?"amb":"")+'"><b>'+n+'</b><span>days left</span></div>':'')+'</div>'+
+  (x.why?'<div class="why"><i style="color:var(--mu);font-style:normal">Why:</i> '+esc(x.why)+'</div>':'')+
+  '<div class="acts"><button type="button" class="yes" data-ra="'+esc(x.id)+'">Add</button>'+(x.link?'<a href="'+esc(x.link)+'" target="_blank" rel="noopener">Open ↗</a>':'')+'<button type="button" data-rd="'+esc(x.id)+'">Dismiss</button></div></div>'}).join(''):'<div class="empty">'+(R.last?"No new matches. The radar will look again tomorrow.":"Tap Scan now to look for tenders.")+'</div>';
+ $("v-r").innerHTML=h;
+ var b=$("b-r");b.textContent=list.length;b.classList.toggle("on",list.length>0);
+}
+function scan(auto){
+ if(SCANNING||!S)return;SCANNING=true;rR();var R=radar();
+ var seen=R.seen.concat(R.items.map(function(x){return x.id}));
+ fetch(RADAR_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({seen:seen.slice(-3000)})})
+ .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||("HTTP "+r.status));return d})})
+ .then(function(d){var R=radar(),have={};R.items.forEach(function(x){have[x.id]=1});R.seen.forEach(function(k){have[k]=1});
+  var added=0;(d.items||[]).forEach(function(x){if(!have[x.id]){R.items.push(x);added++}});
+  var o={High:0,Medium:1,Low:2};R.items.sort(function(a,b){return((o[a.fit]!=null?o[a.fit]:3)-(o[b.fit]!=null?o[b.fit]:3))||String(a.deadline).localeCompare(String(b.deadline))});
+  R.last=d.at||new Date().toISOString();R.sources=d.sources||[];R.note=d.scoreError?("AI scoring failed: "+d.scoreError+". Matches shown unscored."):(d.checked+" new aviation notices checked");
+  SCANNING=false;render();save();toast(added?added+" new match"+(added>1?"es":"")+" found":"No new matches")})
+ .catch(function(e){SCANNING=false;rR();if(!auto)toast("Radar: "+(e&&e.message||"no connection"))});
+}
+function radarAdd(id){var R=radar(),x=R.items.filter(function(y){return y.id===id})[0];if(!x)return;
+ S.tenders.push({id:uid(),title:x.title,client:x.client,deadline:x.deadline||"",fit:FIT.indexOf(x.fit)>=0?x.fit:"Medium",status:"Not started",stage:/interest|prequal/i.test(x.type||"")?"Registration":"Open bid",route:"",next:"Read the notice and decide: bid, partner or skip",funding:x.funding||"",link:x.link||"",notes:(x.type?x.type+". ":"")+(x.why?"Radar: "+x.why:""),checklist:ck(["Read the full notice and documents","Decide: bid alone, with a partner, or skip","Company profile","Registration and legal documents","Similar past projects with references","Team CVs","Certificates","Technical proposal","Financial proposal (set by the team)"])});
+ R.items=R.items.filter(function(y){return y.id!==id});R.seen.push(id);render();save();toast("Added to Tenders")}
+function radarDis(id){var R=radar();R.items=R.items.filter(function(y){return y.id!==id});R.seen.push(id);if(R.seen.length>3000)R.seen=R.seen.slice(-3000);render();save()}
+function render(){if(!S)return;rR();rT();rC();rL();rK()}
 
 /* ---------- sheets ---------- */
 function openSheet(title,body,onSave){
@@ -323,6 +366,9 @@ document.addEventListener("click",function(e){
  var g=e.target.closest("#lseg button");if(g){lf=g.dataset.f;return rL()}
  var ip=e.target.closest(".info");if(ip){$(ip.dataset.tip).classList.toggle("on");return}
  var ab=e.target.closest("[data-ab]");if(ab){addItem(ab.dataset.ab);return}
+ if(e.target.closest("#scan")){scan(false);return}
+ var ra=e.target.closest("[data-ra]");if(ra){radarAdd(ra.dataset.ra);return}
+ var rd=e.target.closest("[data-rd]");if(rd){radarDis(rd.dataset.rd);return}
 });
 document.addEventListener("change",function(e){var c=e.target.dataset&&e.target.dataset.ck;if(!c)return;var p=c.split("|"),t=S.tenders.filter(function(x){return x.id===p[0]})[0];if(!t)return;
  (t.checklist||[]).forEach(function(i){if(i.id===p[1])i.d=e.target.checked});render();save()});
