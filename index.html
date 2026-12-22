@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v09</title>
+<title>Tender Radar v10</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tender Radar">
@@ -150,7 +150,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v09</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v10</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -179,7 +179,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v09";
+var VER="Tender Radar v10";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
 // This app keeps its data in its own document "tr-data" inside the owner's private area. It never reads or writes any other document.
@@ -359,12 +359,15 @@ function editLead(id){var C=crm(),x=id?C.leads.filter(function(y){return y.id===
   .then(function(d){if(!d.body)throw new Error("empty draft");mailSheet(x,d.subject||"",d.body||"")}).catch(function(e){btn.disabled=false;btn.textContent="✉ Suggest an email";var m=(e&&e.message)||"no connection";st.style.color="var(--bad)";st.innerHTML=esc("The AI draft failed ("+m+"). ")+'<a href="#" id="d-tpl" class="lnk">Use a simple draft instead</a>';$("d-tpl").onclick=function(ev){ev.preventDefault();mailSheet(x,"Following up on your enquiry"+(x.interests&&x.interests[0]?": "+x.interests[0]:""),"Dear "+((x.name||"").split(" ")[0]||"Sir/Madam")+",\n\nThank you for contacting United ATS"+(x.interests&&x.interests.length?" about "+x.interests.slice(0,3).join(", "):"")+".\n\n"+(x.summary?"We understand you are looking for: "+x.summary+"\n\n":"")+"We would be glad to discuss your needs and prepare a proposal. Please let us know when it would suit you to have a short call.\n\nBest regards,\nThe United ATS team")}})};
 }
 function mailSheet(x,subj,body){
- openSheet("Email to "+(x.name||x.email),fld("To",inp("m-to",x.email,"email"))+fld("Subject",inp("m-sub",subj))+fld("Message",'<textarea id="m-body" style="min-height:260px"'+(/[\u0600-\u06FF]/.test(body)?' dir="rtl"':'')+'>'+esc(body)+'</textarea>')+
- '<button class="btn" type="button" id="m-open" style="background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700;text-align:center">Open in Mail</button><button class="btn" type="button" id="m-copy" style="text-align:center">Copy the message</button><p class="sub" style="margin-top:10px">Read it and change anything before you send. Opening it in Mail logs it on the lead and moves a New lead to Contacted.</p>');
+ openSheet("Email to "+(x.name||x.email),fld("To",inp("m-to",x.email,"email"))+fld("Subject",inp("m-sub",subj))+fld("Message",'<textarea id="m-body" style="min-height:260px"'+(/[\u0600-\u06FF]/.test(body)?' dir="rtl"':'')+'>'+esc(body)+'</textarea>')+'<div class="grp">Branded preview</div><div id="m-prev" style="overflow-x:auto;background:#fff;border-radius:12px">'+brandedHTML(body)+'</div>'+
+ '<button class="btn" type="button" id="m-brand" style="background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700;text-align:center">1. Copy the branded email</button><button class="btn" type="button" id="m-open" style="text-align:center;font-weight:600">2. Open in Mail (then paste into the body)</button><button class="btn" type="button" id="m-copy" style="text-align:center">Copy as plain text</button><button class="btn" type="button" id="m-bset" style="text-align:center">Email branding settings</button><p class="sub" style="margin-top:10px">For the branded look: copy it first, then open Mail and paste it into the message (replace the text there). Opening Mail logs the email on the lead and moves a New lead to Contacted.</p>');
+ $("m-body").oninput=function(){$("m-prev").innerHTML=brandedHTML($("m-body").value)};
+ $("m-brand").onclick=function(){copyBranded(val("m-sub"),$("m-body").value)};
+ $("m-bset").onclick=function(){brandSheet()};
  $("m-open").onclick=function(){var to=val("m-to");if(!to){toast("Add an email address");return}
   x.notes=(x.notes||[]).concat([{at:new Date().toISOString(),t:"Email: "+val("m-sub")}]);if(x.stage==="New"){x.stage="Contacted";x.notes.push({at:new Date().toISOString(),t:"Stage: New → Contacted"})}x.email=to;x.next="Wait for a reply, then call";x.nextDate=plus(3);save();render();
-  location.href="mailto:"+encodeURIComponent(to)+"?subject="+encodeURIComponent(val("m-sub"))+"&body="+encodeURIComponent($("m-body").value)};
- $("m-copy").onclick=function(){var t=val("m-sub")+"\n\n"+$("m-body").value;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast("Copied")},function(){toast("Could not copy")})};
+  location.href="mailto:"+encodeURIComponent(to)+"?subject="+encodeURIComponent(val("m-sub"))+"&body="+encodeURIComponent($("m-body").value+sigText())};
+ $("m-copy").onclick=function(){var t=val("m-sub")+"\n\n"+$("m-body").value+sigText();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast("Copied")},function(){toast("Could not copy")})};
 }
 function exportList(){return S.tenders.filter(active).sort(sortT)}
 function exportText(){var L=exportList(),d=new Date(),soon=L.filter(function(t){var n=dleft(t.deadline);return n!=null&&n>=0&&n<=7}).length,hi=L.filter(function(t){return t.fit==="High"}).length;
@@ -394,6 +397,30 @@ function exportSheet(){var L=exportList();if(!L.length){toast("No active tenders
  if($("x-share"))$("x-share").onclick=function(){navigator.share({title:val("x-sub"),text:val("x-sub")+"\n\n"+$("x-body").value}).catch(function(){})};
  $("x-pdf").onclick=function(){closeSheet();printReport()};
  $("x-copy").onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(val("x-sub")+"\n\n"+$("x-body").value):Promise.reject()).then(function(){toast("Copied")},function(){toast("Could not copy")})}}
+function brand(){if(!S.brand)S.brand={company:"",logo:"",phone:"",email:"",website:"",signer:"",title:"",color:"#0E1A2B"};return S.brand}
+function ph(v,t){return v?esc(v):'<span style="color:#9aa0aa">['+t+']</span>'}
+function sigText(){var B=brand(),o=[];o.push(B.signer||"[Your name]");o.push(B.title||"[Job title]");o.push(B.company||"[Company name]");o.push("Phone: "+(B.phone||"[Phone]"));if(B.email)o.push("Email: "+B.email);if(B.website)o.push(B.website);return "\n\n—\n"+o.join("\n")}
+function brandedHTML(body){var B=brand(),c=B.color||"#0E1A2B",paras=String(body||"").split(/\n\s*\n/).map(function(p){return'<p style="margin:0 0 14px">'+esc(p).replace(/\n/g,"<br>")+'</p>'}).join(''),rtl=/[\u0600-\u06FF]/.test(body);
+ return'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;color:#1d2430;border:1px solid #e3e1da">'+
+ '<tr><td style="background:'+c+';padding:16px 20px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:12px">'+(B.logo?'<img src="'+B.logo+'" alt="" height="40" style="display:block;height:40px">':'<div style="width:40px;height:40px;border:1px dashed #9fb0c8;color:#9fb0c8;font-size:9px;line-height:40px;text-align:center">LOGO</div>')+'</td><td style="color:#fff;font-size:18px;font-weight:bold">'+(B.company?esc(B.company):'<span style="color:#9fb0c8">[Company name]</span>')+'</td></tr></table></td></tr>'+
+ '<tr><td style="padding:22px 20px 8px;font-size:15px;line-height:1.55"'+(rtl?' dir="rtl"':'')+'>'+paras+'</td></tr>'+
+ '<tr><td style="padding:4px 20px 18px"><table role="presentation" cellpadding="0" cellspacing="0" style="border-top:2px solid '+c+';padding-top:10px;font-size:13px;line-height:1.5"><tr><td style="padding-top:10px"><b>'+ph(B.signer,"Your name")+'</b><br>'+ph(B.title,"Job title")+'<br>'+ph(B.company,"Company name")+'<br>Phone: '+ph(B.phone,"Phone")+(B.email?'<br>'+esc(B.email):'')+(B.website?'<br>'+esc(B.website):'')+'</td></tr></table></td></tr>'+
+ '<tr><td style="background:#f4f3ef;padding:10px 20px;font-size:11px;color:#6b6f78">'+(B.company?esc(B.company):'[Company name]')+(B.website?' · '+esc(B.website):'')+'</td></tr></table>'}
+function brandSheet(){var B=brand();
+ openSheet("Email branding",'<p class="sub">Fill these in later. Until then, branded emails show [placeholders].</p>'+fld("Company name",inp("b-co",B.company,"text","[Company name]"))+
+ '<label class="f"><span>Logo</span><div style="display:flex;gap:10px;align-items:center">'+(B.logo?'<img src="'+B.logo+'" style="height:40px;background:'+(B.color||"#0E1A2B")+';padding:4px;border-radius:6px">':'<span class="sub" style="margin:0">No logo yet</span>')+'<input id="b-logo" type="file" accept="image/*" style="max-width:60%"></div></label>'+(B.logo?'<button class="btn" type="button" id="b-nologo" style="margin:-4px 0 12px">Remove the logo</button>':'')+
+ '<div class="two">'+fld("Phone",inp("b-ph",B.phone,"tel","[Phone]"))+fld("Brand colour",'<input id="b-col" type="color" value="'+esc(B.color||"#0E1A2B")+'" style="height:44px;padding:4px">')+'</div>'+
+ fld("Company email (optional)",inp("b-em",B.email,"email"))+fld("Website (optional)",inp("b-web",B.website))+'<div class="two">'+fld("Signer name",inp("b-sig",B.signer))+fld("Job title",inp("b-ti",B.title))+'</div>'+
+ '<div class="grp">Preview</div><div style="overflow-x:auto;background:#fff;border-radius:12px">'+brandedHTML("Dear [Name],\n\nThis is how your emails will look.\n\nBest regards,")+'</div>',function(){
+  Object.assign(B,{company:val("b-co"),phone:val("b-ph"),color:$("b-col").value,email:val("b-em"),website:val("b-web"),signer:val("b-sig"),title:val("b-ti")});closeSheet();save();toast("Branding saved")});
+ if($("b-nologo"))$("b-nologo").onclick=function(){B.logo="";save();brandSheet()};
+ $("b-logo").onchange=function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){var h=80,w=Math.round(im.width*h/im.height);if(w>320){w=320;h=Math.round(im.height*w/im.width)}var cv=document.createElement("canvas");cv.width=w;cv.height=h;cv.getContext("2d").drawImage(im,0,0,w,h);
+  Object.assign(B,{company:val("b-co"),phone:val("b-ph"),color:$("b-col").value,email:val("b-em"),website:val("b-web"),signer:val("b-sig"),title:val("b-ti")});B.logo=cv.toDataURL("image/png");save();brandSheet()};im.src=rd.result};rd.readAsDataURL(f)};
+}
+function copyBranded(subj,body){var html=brandedHTML(body),plain=body+sigText();
+ if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){return navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([html],{type:"text/html"}),"text/plain":new Blob([plain],{type:"text/plain"})})]).then(function(){toast("Branded email copied. Paste it into the email body.")},function(){toast("Could not copy")})}
+ toast("This browser cannot copy formatted email")}
+
 function render(){if(!S)return;rR();rT();rD();rC();rL();rK()}
 
 /* ---------- sheets ---------- */
@@ -445,12 +472,14 @@ function moreSheet(){
  var u=firebase.auth().currentUser;
  openSheet("More",'<p class="sub">Signed in as '+esc(u&&u.email||"")+'</p>'+
  '<button class="btn" type="button" id="m-th">◐ Theme: '+(dark||"automatic")+'</button>'+
+ '<button class="btn" type="button" id="m-br">✉ Email branding</button>'+
  '<button class="btn" type="button" id="m-bk">⬇ Download a backup file</button>'+
  '<button class="btn" type="button" id="m-out">Sign out</button>'+
  '<p class="sub" style="margin-top:16px">'+VER+' · Designed by Khalid Naguib</p>');
  $("m-th").onclick=function(){var n=dark==="dark"?"light":dark==="light"?"":"dark";if(n)document.documentElement.setAttribute("data-theme",n);else document.documentElement.removeAttribute("data-theme");try{localStorage.setItem("tr_theme",n)}catch(e){}moreSheet()};
  $("m-bk").onclick=function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:"application/json"}));a.download="tender-radar-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove()};
  $("m-out").onclick=function(){closeSheet();firebase.auth().signOut()};
+ $("m-br").onclick=function(){brandSheet()};
 }
 
 function show(v){view=v;document.querySelectorAll("nav button").forEach(function(b){b.setAttribute("aria-selected",b.dataset.v===v)});
