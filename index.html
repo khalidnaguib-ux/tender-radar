@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v02</title>
+<title>Tender Radar v03</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tender Radar">
@@ -45,7 +45,8 @@ nav button[aria-selected=true] svg{color:#d48a10}
 h2{font-size:21px;margin:2px 0 2px}
 .sub{color:var(--mu);font-size:13.5px;margin:0 0 12px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
-.stat{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px;text-align:left;width:100%}
+.stat.on{border-color:#d48a10;box-shadow:0 0 0 2px #d48a10 inset}
 .stat b{display:block;font-size:22px}
 .stat span{font-size:12px;color:var(--mu)}
 .seg{display:flex;background:var(--fr);border-radius:11px;padding:3px;margin-bottom:12px;gap:3px}
@@ -130,7 +131,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v02</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v03</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -154,7 +155,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v02";
+var VER="Tender Radar v03";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
 // This app keeps its data in its own document "tr-data" inside the owner's private area. It never reads or writes any other document.
@@ -210,11 +211,11 @@ function tCard(t){var p=ckProg(t);
  (p.n?'<div class="prog"><i style="width:'+p.p+'%"></i></div>':'')+'</button>'}
 function rT(){
  var L=S.tenders.slice().sort(sortT), act=L.filter(active), soon=act.filter(function(t){var n=dleft(t.deadline);return n!=null&&n>=0&&n<=7}).length, hi=act.filter(function(t){return t.fit==="High"}).length;
- var list=tf==="active"?act:tf==="done"?L.filter(function(t){return!active(t)}):L;
+ var list=tf==="active"?act:tf==="done"?L.filter(function(t){return!active(t)}):tf==="soon"?act.filter(function(t){var n=dleft(t.deadline);return n!=null&&n>=0&&n<=7}):tf==="high"?act.filter(function(t){return t.fit==="High"}):L;
  var h='<h2>Tenders</h2><p class="sub">Open tenders that match the company, nearest deadline first.</p>'+
- '<div class="stats"><div class="stat"><b>'+act.length+'</b><span>Active</span></div><div class="stat"><b style="color:var(--bad)">'+soon+'</b><span>Close in 7 days</span></div><div class="stat"><b style="color:var(--ok)">'+hi+'</b><span>High fit</span></div></div>'+
+ '<div class="stats" id="tstat"><button class="stat'+(tf=="active"?" on":"")+'" data-f="active"><b>'+act.length+'</b><span>Active</span></button><button class="stat'+(tf=="soon"?" on":"")+'" data-f="soon"><b style="color:var(--bad)">'+soon+'</b><span>Close in 7 days</span></button><button class="stat'+(tf=="high"?" on":"")+'" data-f="high"><b style="color:var(--ok)">'+hi+'</b><span>High fit</span></button></div>'+
  '<div class="seg" id="tseg"><button data-f="active" class="'+(tf=="active"?"on":"")+'">Active</button><button data-f="done" class="'+(tf=="done"?"on":"")+'">Finished</button><button data-f="all" class="'+(tf=="all"?"on":"")+'">All</button></div>';
- h+=list.length?list.map(tCard).join(''):'<div class="empty">'+(tf=="done"?"No finished tenders yet.":"No tenders here. Tap + to add one.")+'</div>';
+ h+=list.length?list.map(tCard).join(''):'<div class="empty">'+(tf=="done"?"No finished tenders yet.":tf=="soon"?"Nothing closes in the next 7 days.":tf=="high"?"No high-fit tenders right now.":"No tenders here. Tap + to add one.")+'</div>';
  $("v-t").innerHTML=h;
  var b=$("b-t");b.textContent=soon;b.classList.toggle("on",soon>0);
 }
@@ -318,7 +319,7 @@ document.addEventListener("click",function(e){
  var n=e.target.closest("nav button");if(n)return show(n.dataset.v);
  var c=e.target.closest("[data-t]");if(c&&c.tagName==="BUTTON")return editTender(c.dataset.t);
  var l=e.target.closest("[data-l]");if(l&&l.tagName==="BUTTON")return editLib(l.dataset.l);
- var f=e.target.closest("#tseg button");if(f){tf=f.dataset.f;return rT()}
+ var f=e.target.closest("#tseg button,#tstat button");if(f){tf=(f.classList.contains("stat")&&tf===f.dataset.f&&tf!=="active")?"active":f.dataset.f;return rT()}
  var g=e.target.closest("#lseg button");if(g){lf=g.dataset.f;return rL()}
  var ip=e.target.closest(".info");if(ip){$(ip.dataset.tip).classList.toggle("on");return}
  var ab=e.target.closest("[data-ab]");if(ab){addItem(ab.dataset.ab);return}
