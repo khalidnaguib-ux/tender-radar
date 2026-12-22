@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v07</title>
+<title>Tender Radar v08</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tender Radar">
@@ -148,7 +148,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v07</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v08</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -176,7 +176,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v07";
+var VER="Tender Radar v08";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
 // This app keeps its data in its own document "tr-data" inside the owner's private area. It never reads or writes any other document.
@@ -353,7 +353,7 @@ function editLead(id){var C=crm(),x=id?C.leads.filter(function(y){return y.id===
  $("d-del").onclick=function(){if(!confirm("Delete this lead and its history?"))return;C.leads=C.leads.filter(function(y){return y.id!==id});closeSheet();render();save();toast("Deleted")};
  $("d-mail").onclick=function(){Object.assign(x,collect());save();var btn=$("d-mail"),st=$("d-mst");btn.disabled=true;btn.textContent="Writing the email…";st.style.color="";st.textContent="Gemini is writing a draft from the lead's interests. This can take up to 30 seconds.";
   api("/admin/email",{lead:{name:x.name,organisation:x.organisation,country:x.country,language:x.language,interests:x.interests,summary:x.summary,stage:x.stage,notes:(x.notes||[]).slice(-5).map(function(n){return n.t})}},45000)
-  .then(function(d){if(!d.body)throw new Error("empty draft");mailSheet(x,d.subject||"",d.body||"")}).catch(function(e){btn.disabled=false;btn.textContent="✉ Suggest an email";var m=(e&&e.message)||"no connection";st.style.color="var(--bad)";st.innerHTML=esc("The AI draft failed ("+m+"). ")+'<a href="#" id="d-tpl" class="lnk">Use a simple draft instead</a>';$("d-tpl").onclick=function(ev){ev.preventDefault();mailSheet(x,"Following up on your enquiry"+(x.interests&&x.interests[0]?": "+x.interests[0]:""),"Dear "+((x.name||"").split(" ")[0]||"Sir/Madam")+",\n\nThank you for contacting United ATS"+(x.interests&&x.interests.length?" about "+x.interests.slice(0,3).join(", "):"")+".\n\n"+(x.summary?"We understand you are looking for: "+x.summary+"\n\n":"")+"We would be glad to discuss your needs and prepare a proposal. Could we arrange a short call this week?\n\nBest regards,\nThe United ATS team")}})};
+  .then(function(d){if(!d.body)throw new Error("empty draft");mailSheet(x,d.subject||"",d.body||"")}).catch(function(e){btn.disabled=false;btn.textContent="✉ Suggest an email";var m=(e&&e.message)||"no connection";st.style.color="var(--bad)";st.innerHTML=esc("The AI draft failed ("+m+"). ")+'<a href="#" id="d-tpl" class="lnk">Use a simple draft instead</a>';$("d-tpl").onclick=function(ev){ev.preventDefault();mailSheet(x,"Following up on your enquiry"+(x.interests&&x.interests[0]?": "+x.interests[0]:""),"Dear "+((x.name||"").split(" ")[0]||"Sir/Madam")+",\n\nThank you for contacting United ATS"+(x.interests&&x.interests.length?" about "+x.interests.slice(0,3).join(", "):"")+".\n\n"+(x.summary?"We understand you are looking for: "+x.summary+"\n\n":"")+"We would be glad to discuss your needs and prepare a proposal. Please let us know when it would suit you to have a short call.\n\nBest regards,\nThe United ATS team")}})};
 }
 function mailSheet(x,subj,body){
  openSheet("Email to "+(x.name||x.email),fld("To",inp("m-to",x.email,"email"))+fld("Subject",inp("m-sub",subj))+fld("Message",'<textarea id="m-body" style="min-height:260px"'+(/[\u0600-\u06FF]/.test(body)?' dir="rtl"':'')+'>'+esc(body)+'</textarea>')+
