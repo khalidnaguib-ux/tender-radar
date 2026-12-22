@@ -19,6 +19,7 @@ Not a fit: construction works, equipment-only supply, catering, cleaning, ground
 
 const WB_TERMS = ["airport", "aviation", "air navigation", "aeronautical", "airspace", "air traffic", "heliport", "aerodrome"];
 const AVIA = /flight procedure|\bifp|\bpbn\b|rnav|\brnp\b|airspace|aeronautic|obstacle|etod|terrain|air navigation|air traffic|\batc\b|\bais\b|\baim\b|\baip\b|notam|cartograph|chart|aerodrome|airport|heliport|\bcns\b|flight inspection|flight validation|aviation|air transport|survey/i;
+const AVIA_UN = new RegExp(AVIA.source.replace("|survey", "").replace("|chart", ""), "i");
 const MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
 
 const strip = s => String(s || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
@@ -74,6 +75,72 @@ async function ted() {
       country: pick(n["buyer-country"]), type: tedType(pick(n["notice-type"])), deadline: dl, funding: "", link: "https://ted.europa.eu/en/notice/-/detail/" + pn, text: "" });
   }
   return out;
+}
+
+const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+// "22-Jan-27" or "22-Dec-2026" -> "2027-01-22"
+const dmy = s => { const m = String(s || "").match(/(\d{1,2})-([A-Za-z]{3})-(\d{2,4})/); if (!m || !MON[m[2].toLowerCase()]) return "";
+  const y = m[3].length === 2 ? "20" + m[3] : m[3]; return `${y}-${String(MON[m[2].toLowerCase()]).padStart(2, "0")}-${m[1].padStart(2, "0")}`; };
+const UA = { "User-Agent": "Mozilla/5.0 (compatible; TenderRadar/1.0)", "Accept-Language": "en" };
+
+// UNDP: one public page lists every open notice.
+async function undp() {
+  const base = "https://procurement-notices.undp.org/";
+  const r = await fetch(base, { headers: UA });
+  if (!r.ok) throw new Error("UNDP " + r.status);
+  const html = await r.text(), today = new Date().toISOString().slice(0, 10), out = new Map();
+  const re = /<a[^>]+href="(view_(?:negotiation|notice)\.cfm\?\w+=(\d+))"[^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    const t = strip(m[3]);
+    const g = t.match(/Title\s+(.*?)\s+Ref No\s+(.*?)\s+UNDP Office\/Country\s+(.*?)\s+Process\s+(.*?)\s*Deadline\s+(\S+)/i);
+    if (!g) continue;
+    const dl = dmy(g[5]); if (dl && dl < today) continue;
+    const country = (g[3].split("/").pop() || "").replace(/\b\w+/g, w => w[0] + w.slice(1).toLowerCase());
+    const id = "undp-" + m[2];
+    out.set(id, { id, source: "UNDP", title: g[1], client: ["UNDP " + g[3].split("/")[0], country].filter(Boolean).join(" · "),
+      country, type: g[4].replace(/^\w+\s*-\s*/, ""), deadline: dl, funding: "UNDP", link: base + m[1], text: "Ref " + g[2] });
+  }
+  if (!out.size && html.length < 5000) throw new Error("UNDP page was empty");
+  return [...out.values()];
+}
+
+// UNGM: the UN's common marketplace (ICAO, UNOPS, WFP, UNICEF and others). Searched by title words.
+async function ungm() {
+  const words = ["airport", "aviation", "air navigation", "aeronautical", "airspace", "air traffic", "aerodrome", "heliport", "flight procedure", "obstacle"];
+  const now = new Date(), d = `${String(now.getUTCDate()).padStart(2, "0")}-${Object.keys(MON)[now.getUTCMonth()].replace(/^./, c => c.toUpperCase())}-${now.getUTCFullYear()}`;
+  const today = now.toISOString().slice(0, 10), out = new Map(); let fails = 0, lastErr = "";
+  await Promise.all(words.map(async w => {
+    try {
+      const r = await fetch("https://www.ungm.org/Public/Notice/Search", {
+        method: "POST", headers: { ...UA, "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest", "Referer": "https://www.ungm.org/Public/Notice" },
+        body: JSON.stringify({ PageIndex: 0, PageSize: 50, Title: w, Description: "", Reference: "", PublishedFrom: "", PublishedTo: "", DeadlineFrom: d, DeadlineTo: "",
+          Countries: [], Agencies: [], UNSPSCs: [], NoticeTypes: [], SortField: "Deadline", SortAscending: true, isPicker: false, IsSustainable: false, IsActive: true,
+          NoticeDisplayType: null, NoticeSearchTotalLabelId: "noticeSearchTotal", TypeOfCompetitions: [] }),
+      });
+      if (!r.ok) throw new Error("UNGM " + r.status);
+      const html = await r.text();
+      const parts = html.split(/data-noticeid="/i).slice(1);
+      for (const p of parts) {
+        const nid = (p.match(/^(\d+)/) || [])[1]; if (!nid) continue;
+        const chunk = p.slice(0, 6000);
+        const title = strip((chunk.match(/class="[^"]*ungm-title[^"]*"[^>]*>([\s\S]*?)<\/span>/i) || [])[1] || "");
+        const txt = strip(chunk);
+        const dl = dmy((txt.match(/\d{1,2}-[A-Za-z]{3}-\d{4}/) || [])[0]);
+        if (!title || (dl && dl < today)) continue;
+        const ref = ((txt.match(/Reference\s+(.+?)(?:\s+Beneficiary|\s*$)/i) || [])[1] || "").slice(0, 60);
+        const cells = [...chunk.matchAll(/<div[^>]*class="[^"]*tableCell[^"]*"[^>]*>([\s\S]*?)<\/div>/gi)].map(c => strip(c[1])).filter(Boolean);
+        const agency = cells.find(c => /^[A-Z][A-Za-z\- ]{1,30}$/.test(c) && !/Deadline|Reference|Express/i.test(c)) || "";
+        const country = (txt.match(/Beneficiary country or territory\s+(.+)$/i) || [])[1] || "";
+        const id = "ungm-" + nid;
+        out.set(id, { id, source: "UNGM" + (agency ? " · " + agency : ""), title, client: [agency, country].filter(Boolean).join(" · "), country,
+          type: (txt.match(/\b(Request for (?:proposal|quotation|EOI|information)|Invitation to bid|Expression of interest|Call for proposal)/i) || [])[1] || "",
+          deadline: dl, funding: agency, link: "https://www.ungm.org/Public/Notice/" + nid, text: ref ? "Ref " + ref : "" });
+      }
+    } catch (e) { fails++; lastErr = String(e.message || e); }
+  }));
+  if (fails === words.length) throw new Error(lastErr || "UNGM not reachable");
+  return [...out.values()];
 }
 
 let cachedModels = null;
@@ -135,11 +202,11 @@ async function runScan(env) {
   const store = env.STORE.get(env.STORE.idFromName("main"));
   const sources = [];
   let all = [];
-  for (const [name, fn] of [["World Bank", worldBank], ["EU TED", ted]]) {
+  for (const [name, fn] of [["World Bank", worldBank], ["EU TED", ted], ["UNGM", ungm], ["UNDP", undp]]) {
     try { const r = await fn(); sources.push({ name, ok: true, found: r.length }); all = all.concat(r); }
     catch (e) { sources.push({ name, ok: false, error: String(e.message || e).slice(0, 160) }); }
   }
-  const avia = all.filter(x => AVIA.test(x.title + " " + (x.project || "") + " " + (x.text || ""))).slice(0, 200);
+  const avia = all.filter(x => (/^(undp|ungm)-/.test(x.id) ? AVIA_UN : AVIA).test(x.title + " " + (x.project || "") + " " + (x.text || ""))).slice(0, 200);
   const cache = (await store.get("scores")) || {};
   const todo = avia.filter(x => !cache[x.id]).slice(0, 120);
   let scoreError = "";
