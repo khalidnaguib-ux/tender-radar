@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v06</title>
+<title>Tender Radar v07</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tender Radar">
@@ -148,7 +148,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v06</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v07</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -176,7 +176,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v06";
+var VER="Tender Radar v07";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
 // This app keeps its data in its own document "tr-data" inside the owner's private area. It never reads or writes any other document.
@@ -313,7 +313,7 @@ function plus(n){var d=today();d.setDate(d.getDate()+n);return ymd(d)}
 function lopen(x){return x.stage!=="Won"&&x.stage!=="Lost"}
 function due(x){var n=dleft(x.nextDate);return lopen(x)&&n!=null&&n<=0}
 function token(){var u=firebase.auth().currentUser;return u?u.getIdToken():Promise.reject(new Error("not signed in"))}
-function api(path,body){return token().then(function(t){return fetch(LEADS_URL+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+t},body:JSON.stringify(body||{})})}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||("HTTP "+r.status));return d})})}
+function api(path,body,ms){var ac=window.AbortController?new AbortController():null,tm=ac&&ms?setTimeout(function(){ac.abort()},ms):null;return token().then(function(t){return fetch(LEADS_URL+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+t},body:JSON.stringify(body||{}),signal:ac?ac.signal:undefined})}).then(function(r){if(tm)clearTimeout(tm);return r},function(e){if(tm)clearTimeout(tm);throw (e&&e.name==="AbortError")?new Error("the AI took too long"):e}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||("HTTP "+r.status));return d})})}
 function syncLeads(manual){
  if(SYNCING||!S)return;SYNCING=true;if(view==="d")rD();
  api("/admin/leads").then(function(d){var C=crm(),added=0;
@@ -340,7 +340,7 @@ function editLead(id){var C=crm(),x=id?C.leads.filter(function(y){return y.id===
  '<div class="two">'+fld("Country",inp("d-country",x.country))+fld("Stage",sel("d-stage",STAGES,x.stage))+'</div>'+
  '<div class="two">'+fld("Next action",inp("d-next",x.next))+fld("Next date",inp("d-date",x.nextDate,"date"))+'</div>'+
  fld("Interests (comma between)",inp("d-int",(x.interests||[]).join(", ")))+fld("What they want",'<textarea id="d-sum">'+esc(x.summary)+'</textarea>')+
- (id?'<button class="btn" type="button" id="d-mail" style="background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700;text-align:center">✉ Suggest an email</button>':'')+
+ (id?'<button class="btn" type="button" id="d-mail" style="background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700;text-align:center">✉ Suggest an email</button><p class="src" id="d-mst" style="margin:6px 2px 0"></p>':'')+
  (id?'<div class="grp">Notes and history</div><div class="addrow" style="margin:0 0 6px"><input id="d-note" placeholder="Call, meeting, reply…"><button type="button" id="d-addn">Add</button></div>'+(x.notes||[]).slice().reverse().map(function(n){return'<div class="note"><i>'+esc(new Date(n.at).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}))+'</i>'+esc(n.t)+'</div>'}).join(''):'')+
  (x.chat&&x.chat.length?'<details style="margin-top:10px"><summary style="color:var(--mu);font-size:13.5px">Website chat ('+x.chat.length+' messages)</summary><div class="chat">'+x.chat.map(function(m){return'<p'+(/[\u0600-\u06FF]/.test(m.text)?' dir="rtl"':'')+'><b>'+(m.role==="visitor"?"Visitor":"Assistant")+':</b> '+esc(m.text)+'</p>'}).join('')+'</div></details>':'')+
  (id?'<button class="danger" type="button" id="d-del">Delete this lead</button>':'');
@@ -351,9 +351,9 @@ function editLead(id){var C=crm(),x=id?C.leads.filter(function(y){return y.id===
  if(!id)return;
  $("d-addn").onclick=function(){var v=val("d-note");if(!v)return;Object.assign(x,collect());x.notes=(x.notes||[]).concat([{at:new Date().toISOString(),t:v}]);save();render();editLead(id)};
  $("d-del").onclick=function(){if(!confirm("Delete this lead and its history?"))return;C.leads=C.leads.filter(function(y){return y.id!==id});closeSheet();render();save();toast("Deleted")};
- $("d-mail").onclick=function(){Object.assign(x,collect());save();var btn=$("d-mail");btn.disabled=true;btn.textContent="Writing the email…";
-  api("/admin/email",{lead:{name:x.name,organisation:x.organisation,country:x.country,language:x.language,interests:x.interests,summary:x.summary,stage:x.stage,notes:(x.notes||[]).slice(-5).map(function(n){return n.t})}})
-  .then(function(d){mailSheet(x,d.subject||"",d.body||"")}).catch(function(e){btn.disabled=false;btn.textContent="✉ Suggest an email";toast("Email: "+(e&&e.message||"no connection"))})};
+ $("d-mail").onclick=function(){Object.assign(x,collect());save();var btn=$("d-mail"),st=$("d-mst");btn.disabled=true;btn.textContent="Writing the email…";st.style.color="";st.textContent="Gemini is writing a draft from the lead's interests. This can take up to 30 seconds.";
+  api("/admin/email",{lead:{name:x.name,organisation:x.organisation,country:x.country,language:x.language,interests:x.interests,summary:x.summary,stage:x.stage,notes:(x.notes||[]).slice(-5).map(function(n){return n.t})}},45000)
+  .then(function(d){if(!d.body)throw new Error("empty draft");mailSheet(x,d.subject||"",d.body||"")}).catch(function(e){btn.disabled=false;btn.textContent="✉ Suggest an email";var m=(e&&e.message)||"no connection";st.style.color="var(--bad)";st.innerHTML=esc("The AI draft failed ("+m+"). ")+'<a href="#" id="d-tpl" class="lnk">Use a simple draft instead</a>';$("d-tpl").onclick=function(ev){ev.preventDefault();mailSheet(x,"Following up on your enquiry"+(x.interests&&x.interests[0]?": "+x.interests[0]:""),"Dear "+((x.name||"").split(" ")[0]||"Sir/Madam")+",\n\nThank you for contacting United ATS"+(x.interests&&x.interests.length?" about "+x.interests.slice(0,3).join(", "):"")+".\n\n"+(x.summary?"We understand you are looking for: "+x.summary+"\n\n":"")+"We would be glad to discuss your needs and prepare a proposal. Could we arrange a short call this week?\n\nBest regards,\nThe United ATS team")}})};
 }
 function mailSheet(x,subj,body){
  openSheet("Email to "+(x.name||x.email),fld("To",inp("m-to",x.email,"email"))+fld("Subject",inp("m-sub",subj))+fld("Message",'<textarea id="m-body" style="min-height:260px"'+(/[\u0600-\u06FF]/.test(body)?' dir="rtl"':'')+'>'+esc(body)+'</textarea>')+
