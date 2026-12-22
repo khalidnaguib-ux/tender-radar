@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tender Radar v02</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tender Radar">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="robots" content="noindex,nofollow">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-512.png">
+<script>try{var _t=localStorage.getItem("tr_theme");if(_t==="light"||_t==="dark")document.documentElement.setAttribute("data-theme",_t)}catch(e){}</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{--bg:#f4f3ef;--card:#fff;--tx:#14181f;--mu:#6b6f78;--bd:#dedcd4;--fr:#eeece5;--nav:#0E1A2B;--acc:#F0A535;--accink:#3a2600;--ok:#1f8a4c;--warn:#b7791f;--bad:#c53030;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121417;--card:#1d2026;--tx:#eef0f3;--mu:#9aa0aa;--bd:#30343c;--fr:#262a31;--ok:#3fbf75;--warn:#e0a83a;--bad:#ef6464;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121417;--card:#1d2026;--tx:#eef0f3;--mu:#9aa0aa;--bd:#30343c;--fr:#262a31;--ok:#3fbf75;--warn:#e0a83a;--bad:#ef6464;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;position:fixed;inset:0;touch-action:manipulation}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px}
+button{cursor:pointer}
+.app{position:fixed;inset:0;display:flex;flex-direction:column}
+header{background:var(--nav);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;display:flex;align-items:center;gap:10px;flex:none}
+header .logo{width:34px;height:34px;border-radius:9px;flex:none}
+header .t{flex:1;min-width:0}
+header b{display:block;font-size:17px;letter-spacing:.2px}
+header small{display:flex;align-items:center;gap:6px;color:#b9c4d4;font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:#3fbf75}.dot.off{background:#e0a83a}
+.hb{background:rgba(255,255,255,.1);border:0;color:#fff;border-radius:10px;width:38px;height:38px;display:grid;place-items:center;font-size:17px}
+main{flex:1;position:relative;overflow:hidden}
+.view{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:14px 14px 96px;display:none}
+.view.on{display:block}
+nav{flex:none;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:none;border:0;padding:8px 2px 9px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--mu);position:relative}
+nav button svg{width:23px;height:23px}
+nav button[aria-selected=true]{color:var(--tx);font-weight:600}
+nav button[aria-selected=true] svg{color:#d48a10}
+.bdg{position:absolute;top:4px;left:calc(50% + 6px);background:var(--bad);color:#fff;border-radius:999px;font-size:10.5px;min-width:17px;height:17px;padding:0 5px;display:none;align-items:center;justify-content:center;font-weight:700}
+.bdg.on{display:flex}
+h2{font-size:21px;margin:2px 0 2px}
+.sub{color:var(--mu);font-size:13.5px;margin:0 0 12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px}
+.stat b{display:block;font-size:22px}
+.stat span{font-size:12px;color:var(--mu)}
+.seg{display:flex;background:var(--fr);border-radius:11px;padding:3px;margin-bottom:12px;gap:3px}
+.seg button{flex:1;border:0;background:none;border-radius:9px;padding:7px 4px;font-size:13.5px;color:var(--mu)}
+.seg button.on{background:var(--card);color:var(--tx);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:12px 13px;margin-bottom:10px;display:block;width:100%;text-align:left}
+.card .row{display:flex;gap:10px;align-items:flex-start}
+.card .main{flex:1;min-width:0}
+.card .ttl{font-weight:650;font-size:15px;line-height:1.3}
+.card .meta{color:var(--mu);font-size:12.5px;margin-top:3px}
+.pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.pill{font-size:11.5px;padding:3px 8px;border-radius:999px;background:var(--fr);color:var(--tx);white-space:nowrap}
+.p-High{background:#d9f2e3;color:#145c33}.p-Medium{background:#fbefcf;color:#6b4b00}.p-Low{background:#e7e8ea;color:#40454d}
+:root[data-theme="dark"] .p-High,:root:not([data-theme="light"]) .p-High{}
+.days{flex:none;text-align:center;min-width:56px;border-radius:12px;padding:6px 4px;background:var(--fr)}
+.days b{display:block;font-size:20px;line-height:1.1}
+.days span{font-size:10.5px;color:var(--mu)}
+.days.red{background:#fde2e2;color:#8f1d1d}.days.red span{color:#8f1d1d}
+.days.amb{background:#fdf0d4;color:#6b4b00}.days.amb span{color:#6b4b00}
+.days.gry{opacity:.7}
+.next{margin-top:8px;font-size:13px;border-top:1px dashed var(--bd);padding-top:7px}
+.next i{font-style:normal;color:var(--mu)}
+.prog{height:6px;border-radius:999px;background:var(--fr);overflow:hidden;margin-top:8px}
+.prog i{display:block;height:100%;background:var(--acc);border-radius:999px}
+.grp{font-size:12.5px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;margin:16px 2px 8px}
+.empty{border:2px dashed var(--bd);border-radius:16px;padding:20px;color:var(--mu);font-size:14px;text-align:center}
+.add{position:absolute;right:16px;bottom:16px;width:54px;height:54px;border-radius:50%;border:0;background:var(--acc);color:var(--accink);font-size:28px;box-shadow:0 6px 18px rgba(0,0,0,.22);display:none;z-index:3}
+.add.on{display:block}
+.chk{display:flex;align-items:flex-start;gap:10px;padding:9px 2px;border-top:1px solid var(--fr)}
+.chk:first-child{border-top:0}
+.chk input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:#d48a10}
+.chk span{flex:1}
+.chk.done span{color:var(--mu);text-decoration:line-through}
+.chk .x{background:none;border:0;color:var(--mu);padding:0 4px;font-size:16px}
+.addrow{display:flex;gap:8px;margin-top:8px}
+.addrow input{flex:1;min-width:0;padding:9px 11px;border-radius:11px;border:1px solid var(--bd);background:var(--bg)}
+.addrow button{border:0;border-radius:11px;background:var(--fr);padding:0 14px}
+.exp{font-size:12px;font-weight:600}
+.exp.bad{color:var(--bad)}.exp.warn{color:var(--warn)}.exp.ok{color:var(--ok)}
+/* sheet */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20;display:none}
+.mask.on{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:92%;background:var(--card);border-radius:20px 20px 0 0;z-index:21;display:none;flex-direction:column;overflow:hidden}
+.sheet.on{display:flex}
+.sh-h{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--bd)}
+.sh-h b{flex:1;font-size:16px}
+.sh-h button{border:0;background:var(--fr);border-radius:10px;padding:7px 12px}
+.sh-h .save{background:var(--acc);color:var(--accink);font-weight:700}
+.sh-b{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:12px 14px calc(env(safe-area-inset-bottom,0px) + 18px)}
+.f{display:block;margin-bottom:11px}
+.f>span{display:block;font-size:12.5px;color:var(--mu);margin-bottom:4px}
+.f input,.f select,.f textarea{width:100%;padding:10px 11px;border-radius:11px;border:1px solid var(--bd);background:var(--bg);max-width:100%}
+.f textarea{min-height:72px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.danger{width:100%;border:1px solid var(--bad);color:var(--bad);background:none;border-radius:12px;padding:10px;margin-top:8px}
+.btn{width:100%;border:1px solid var(--bd);background:var(--fr);border-radius:12px;padding:11px;margin-top:8px;text-align:left}
+.lnk{color:#2563eb;word-break:break-all}
+:root[data-theme="dark"] .lnk{color:#7fb0ff}
+.info{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#2563eb;color:#fff;font-size:12px;font-weight:700;border:0;vertical-align:middle;margin-left:6px;padding:0}
+.tip{display:none;background:var(--fr);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--mu);margin:-4px 0 12px}
+.tip.on{display:block}
+/* sign-in */
+.gate{position:fixed;inset:0;background:var(--nav);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;z-index:50}
+.gate img{width:84px;height:84px;border-radius:20px}
+.gate h1{margin:0;font-size:24px}
+.gate p{margin:0;color:#b9c4d4;font-size:14px;max-width:300px}
+.gate button{border:0;background:var(--acc);color:var(--accink);font-weight:700;border-radius:999px;padding:13px 26px;font-size:16px}
+.gate small{color:#8796ab;font-size:12px;position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 18px)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 80px);background:#14181f;color:#fff;padding:9px 14px;border-radius:999px;font-size:13.5px;z-index:60;display:none;max-width:90%;text-align:center}
+.toast.on{display:block}
+</style>
+</head>
+<body>
+<div class="gate" id="gate">
+ <img src="icon-512.png" alt="">
+ <h1>Tender Radar</h1>
+ <p id="gmsg">Private app. Sign in to continue.</p>
+ <button id="gbtn" type="button">Sign in with Google</button>
+ <small>Designed by Khalid Naguib</small>
+</div>
+
+<div class="app" id="app" hidden>
+<header>
+ <img class="logo" src="icon-512.png" alt="">
+ <div class="t"><b id="ver">Tender Radar v02</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <button class="hb" id="more" type="button" aria-label="More">⋯</button>
+</header>
+<main>
+ <section class="view on" id="v-t"></section>
+ <section class="view" id="v-c"></section>
+ <section class="view" id="v-l"></section>
+ <section class="view" id="v-k"></section>
+ <button class="add on" id="add" type="button" aria-label="Add">+</button>
+</main>
+<nav role="tablist">
+ <button data-v="t" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/></svg>Tenders<i class="bdg" id="b-t"></i></button>
+ <button data-v="c" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</button>
+ <button data-v="l" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h5v16H4zM10 4h5v16h-5zM16 5l4 1-3 14-4-1"/></svg>Library<i class="bdg" id="b-l"></i></button>
+ <button data-v="k" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5"/></svg>Checklist</button>
+</nav>
+</div>
+
+<div class="mask" id="mask"></div>
+<div class="sheet" id="sheet"><div class="sh-h" id="shh"></div><div class="sh-b" id="shb"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+var VER="Tender Radar v02";
+var OWNER="gangahoria@gmail.com";
+var CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
+// This app keeps its data in its own document "tr-data" inside the owner's private area. It never reads or writes any other document.
+var DOC="tr-data";
+var $=function(id){return document.getElementById(id)};
+var S=null, DB=null, UID=null, REF=null, saveT=null, view="t", tf="active", lf="all";
+
+var FIT=["High","Medium","Low"];
+var STATUS=["Not started","Reviewing","Preparing","Submitted","Won","Lost","Missed","Skipped"];
+var STAGE=["Open bid","Shortlisted firms only","Registration","Market consultation","Plan, watch","Closed"];
+var LTYPE=["Certificate","CV","Past project","Company document","Reference letter"];
+var DONE={"Submitted":1,"Won":1,"Lost":1,"Missed":1,"Skipped":1};
+
+function uid(){return Math.random().toString(36).slice(2,10)}
+function today(){var d=new Date();d.setHours(0,0,0,0);return d}
+function pd(s){if(!s)return null;var p=String(s).split("-");if(p.length<3)return null;return new Date(+p[0],+p[1]-1,+p[2])}
+function dleft(s){var d=pd(s);if(!d)return null;return Math.round((d-today())/864e5)}
+var MO=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function fd(s){var d=pd(s);return d?d.getDate()+" "+MO[d.getMonth()]+" "+d.getFullYear():"No date"}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function toast(m){var t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("on")},2600)}
+function ck(items){return (items||[]).map(function(x){return{id:uid(),t:x,d:false}})}
+
+function seed(){return {v:1,created:new Date().toISOString(),tenders:[],library:[]}}
+
+/* ---------- storage ---------- */
+function setSync(t,ok){$("sync").textContent=t;$("dot").classList.toggle("off",!ok)}
+function save(){if(!REF)return;setSync("Saving…",true);clearTimeout(saveT);saveT=setTimeout(function(){
+ S.updated=new Date().toISOString();
+ REF.set({j:JSON.stringify(S),t:Date.now()}).then(function(){setSync("Saved",true)},function(e){setSync("Not saved – check connection",false);toast("Could not save: "+(e&&e.code||"error"))})},400)}
+function start(user){
+ UID=user.uid; REF=DB.collection("data/users/"+UID).doc(DOC);
+ setSync("Loading…",true);
+ REF.onSnapshot(function(q){
+  if(q.metadata&&q.metadata.hasPendingWrites)return;
+  if(!q.exists){S=seed();save();render();return}
+  try{var d=JSON.parse((q.data()||{}).j||"{}");if(d&&d.tenders){S=d;if(!S.library)S.library=[];render();setSync("Saved",true)}}catch(e){toast("Could not read the data")}
+ },function(e){setSync("No access",false);toast("No access to the data: "+(e&&e.code||"error"))});
+}
+
+/* ---------- render ---------- */
+function sortT(a,b){var x=dleft(a.deadline),y=dleft(b.deadline);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return x-y}
+function active(t){return !DONE[t.status]&&t.stage!=="Closed"}
+function daysBox(t){var n=dleft(t.deadline);if(n==null)return '<div class="days gry"><b>–</b><span>no date</span></div>';
+ if(!active(t))return '<div class="days gry"><b>'+esc(t.status==="Not started"?"–":"✓")+'</b><span>'+esc(t.status)+'</span></div>';
+ if(n<0)return '<div class="days red"><b>'+(-n)+'</b><span>days ago</span></div>';
+ return '<div class="days '+(n<=7?"red":n<=21?"amb":"")+'"><b>'+n+'</b><span>'+(n==1?"day left":"days left")+'</span></div>'}
+function ckProg(t){var c=t.checklist||[],d=c.filter(function(x){return x.d}).length;return{d:d,n:c.length,p:c.length?Math.round(d*100/c.length):0}}
+function tCard(t){var p=ckProg(t);
+ return '<button class="card" data-t="'+t.id+'"><div class="row"><div class="main"><div class="ttl">'+esc(t.title)+'</div><div class="meta">'+esc(t.client)+(t.deadline?' · '+fd(t.deadline):'')+'</div>'+
+ '<div class="pills"><span class="pill p-'+esc(t.fit)+'">'+esc(t.fit)+' fit</span><span class="pill">'+esc(t.status)+'</span><span class="pill">'+esc(t.stage)+'</span></div></div>'+daysBox(t)+'</div>'+
+ (t.next?'<div class="next"><i>Next:</i> '+esc(t.next)+'</div>':'')+
+ (p.n?'<div class="prog"><i style="width:'+p.p+'%"></i></div>':'')+'</button>'}
+function rT(){
+ var L=S.tenders.slice().sort(sortT), act=L.filter(active), soon=act.filter(function(t){var n=dleft(t.deadline);return n!=null&&n>=0&&n<=7}).length, hi=act.filter(function(t){return t.fit==="High"}).length;
+ var list=tf==="active"?act:tf==="done"?L.filter(function(t){return!active(t)}):L;
+ var h='<h2>Tenders</h2><p class="sub">Open tenders that match the company, nearest deadline first.</p>'+
+ '<div class="stats"><div class="stat"><b>'+act.length+'</b><span>Active</span></div><div class="stat"><b style="color:var(--bad)">'+soon+'</b><span>Close in 7 days</span></div><div class="stat"><b style="color:var(--ok)">'+hi+'</b><span>High fit</span></div></div>'+
+ '<div class="seg" id="tseg"><button data-f="active" class="'+(tf=="active"?"on":"")+'">Active</button><button data-f="done" class="'+(tf=="done"?"on":"")+'">Finished</button><button data-f="all" class="'+(tf=="all"?"on":"")+'">All</button></div>';
+ h+=list.length?list.map(tCard).join(''):'<div class="empty">'+(tf=="done"?"No finished tenders yet.":"No tenders here. Tap + to add one.")+'</div>';
+ $("v-t").innerHTML=h;
+ var b=$("b-t");b.textContent=soon;b.classList.toggle("on",soon>0);
+}
+function libState(x){var n=dleft(x.expiry);if(n==null)return{c:"",t:"No expiry date"};if(n<0)return{c:"bad",t:"Expired "+(-n)+" days ago"};if(n<=60)return{c:"warn",t:"Expires in "+n+" days"};return{c:"ok",t:"Valid until "+fd(x.expiry)}}
+function rC(){
+ var ev=[];S.tenders.forEach(function(t){if(t.deadline&&active(t))ev.push({k:"t",id:t.id,d:t.deadline,ttl:t.title,sub:t.client})});
+ S.library.forEach(function(x){if(x.expiry)ev.push({k:"l",id:x.id,d:x.expiry,ttl:x.name+" expires",sub:x.type+(x.owner?" · "+x.owner:"")})});
+ ev.sort(function(a,b){return pd(a.d)-pd(b.d)});
+ var g={past:[],week:[],month:[],later:[]};
+ ev.forEach(function(e){var n=dleft(e.d);(n<0?g.past:n<=7?g.week:n<=31?g.month:g.later).push(e)});
+ var nd=S.tenders.filter(function(t){return!t.deadline&&active(t)});
+ function sec(name,a){if(!a.length)return'';return'<div class="grp">'+name+'</div>'+a.map(function(e){var n=dleft(e.d);return'<button class="card" data-'+e.k+'="'+e.id+'"><div class="row"><div class="main"><div class="ttl">'+esc(e.ttl)+'</div><div class="meta">'+esc(e.sub)+'</div><div class="pills"><span class="pill">'+(e.k=="t"?"Tender deadline":"Library expiry")+'</span></div></div><div class="days '+(n<0||n<=7?"red":n<=21?"amb":"")+'"><b>'+fd(e.d).split(" ").slice(0,2).join(" ")+'</b><span>'+(n<0?(-n)+" d ago":n==0?"today":n+" d")+'</span></div></div></button>'}).join('')}
+ var h='<h2>Calendar</h2><p class="sub">Tender deadlines and library expiry dates.</p>'+sec("Past due",g.past)+sec("This week",g.week)+sec("This month",g.month)+sec("Later",g.later)+
+ (nd.length?'<div class="grp">Date not set yet</div>'+nd.map(tCard).join(''):'');
+ if(!ev.length&&!nd.length)h+='<div class="empty">Nothing dated yet.</div>';
+ $("v-c").innerHTML=h;
+}
+function rL(){
+ var L=S.library.slice().sort(function(a,b){var x=dleft(a.expiry),y=dleft(b.expiry);if(x==null)return 1;if(y==null)return -1;return x-y});
+ var list=lf==="all"?L:L.filter(function(x){return x.type===lf});
+ var alert=S.library.filter(function(x){var n=dleft(x.expiry);return n!=null&&n<=60}).length;
+ var h='<h2>Library<button class="info" data-tip="ltip">i</button></h2><p class="sub">Everything the company can reuse in a bid.</p><div class="tip" id="ltip">Add each certificate, CV, past project and company document once. Items with an expiry date show in the Calendar, and turn orange 60 days before they expire and red once expired. Paste a link to the file (Google Drive, OneDrive) so it opens from here.</div>'+
+ '<div class="seg" id="lseg" style="overflow-x:auto"><button data-f="all" class="'+(lf=="all"?"on":"")+'">All</button>'+LTYPE.slice(0,4).map(function(t){return'<button data-f="'+t+'" class="'+(lf==t?"on":"")+'">'+(t=="Company document"?"Company":t=="Past project"?"Projects":t+"s")+'</button>'}).join('')+'</div>';
+ h+=list.length?list.map(function(x){var s=libState(x);return'<button class="card" data-l="'+x.id+'"><div class="ttl">'+esc(x.name)+'</div><div class="meta">'+esc(x.type)+(x.owner?' · '+esc(x.owner):'')+'</div><div class="pills"><span class="exp '+s.c+'">'+esc(s.t)+'</span>'+(x.link?'<span class="pill">📎 File linked</span>':'')+'</div></button>'}).join(''):'<div class="empty">The library is empty. Tap + to add a certificate, CV, past project or company document.</div>';
+ $("v-l").innerHTML=h;
+ var b=$("b-l");b.textContent=alert;b.classList.toggle("on",alert>0);
+}
+function rK(){
+ var L=S.tenders.filter(active).sort(sortT);
+ var h='<h2>Bid checklist</h2><p class="sub">Documents each active tender needs. Tick them off as they are ready.</p>';
+ h+=L.length?L.map(function(t){var p=ckProg(t);return'<div class="card"><div class="row"><div class="main"><div class="ttl">'+esc(t.title)+'</div><div class="meta">'+p.d+' of '+p.n+' ready'+(t.deadline?' · due '+fd(t.deadline):'')+'</div></div><div class="days '+(p.n&&p.d==p.n?"":"")+'"><b>'+p.p+'%</b><span>ready</span></div></div><div class="prog"><i style="width:'+p.p+'%"></i></div><div style="margin-top:6px">'+
+  (t.checklist||[]).map(function(c){return'<label class="chk'+(c.d?" done":"")+'"><input type="checkbox" data-ck="'+t.id+'|'+c.id+'"'+(c.d?" checked":"")+'><span>'+esc(c.t)+'</span></label>'}).join('')+
+  '</div><div class="addrow"><input placeholder="Add a document…" data-ai="'+t.id+'"><button data-ab="'+t.id+'" type="button">Add</button></div></div>'}).join(''):'<div class="empty">No active tenders.</div>';
+ $("v-k").innerHTML=h;
+}
+function render(){if(!S)return;rT();rC();rL();rK()}
+
+/* ---------- sheets ---------- */
+function openSheet(title,body,onSave){
+ $("shh").innerHTML='<button type="button" id="shx">Cancel</button><b>'+esc(title)+'</b>'+(onSave?'<button type="button" class="save" id="shs">Save</button>':'');
+ $("shb").innerHTML=body;$("shb").scrollTop=0;$("mask").classList.add("on");$("sheet").classList.add("on");
+ $("shx").onclick=closeSheet;if(onSave)$("shs").onclick=onSave}
+function closeSheet(){$("mask").classList.remove("on");$("sheet").classList.remove("on");$("shb").innerHTML=""}
+function sel(id,arr,v){return'<select id="'+id+'">'+arr.map(function(o){return'<option'+(o===v?" selected":"")+'>'+esc(o)+'</option>'}).join('')+'</select>'}
+function fld(lbl,inner){return'<label class="f"><span>'+lbl+'</span>'+inner+'</label>'}
+function inp(id,v,type,ph){return'<input id="'+id+'" type="'+(type||"text")+'" value="'+esc(v||"")+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+'>'}
+function val(id){var e=$(id);return e?e.value.trim():""}
+
+function editTender(id){
+ var t=id?S.tenders.filter(function(x){return x.id===id})[0]:{title:"",client:"",deadline:"",fit:"Medium",status:"Not started",stage:"Open bid",route:"",next:"",funding:"",link:"",notes:"",checklist:[]};
+ if(!t)return; var p=ckProg(t);
+ var b=fld("Tender",'<textarea id="e-title" style="min-height:52px">'+esc(t.title)+'</textarea>')+fld("Client · country",inp("e-client",t.client))+
+ '<div class="two">'+fld("Deadline",inp("e-deadline",t.deadline,"date"))+fld("Fit",sel("e-fit",FIT,t.fit))+'</div>'+
+ '<div class="two">'+fld("Our status",sel("e-status",STATUS,t.status))+fld("Stage",sel("e-stage",STAGE,t.stage))+'</div>'+
+ fld("Our route",inp("e-route",t.route,"text","Alone, with a partner, watch…"))+fld("Next step",'<textarea id="e-next">'+esc(t.next)+'</textarea>')+
+ fld("Funding",inp("e-funding",t.funding))+fld("Source link",inp("e-link",t.link,"url","https://…"))+(t.link?'<p style="margin:-4px 0 12px"><a class="lnk" href="'+esc(t.link)+'" target="_blank" rel="noopener">Open the source ↗</a></p>':'')+
+ fld("Notes",'<textarea id="e-notes">'+esc(t.notes)+'</textarea>')+
+ (id?'<button class="btn" type="button" id="e-ck">☑ Checklist · '+p.d+' of '+p.n+' ready</button><button class="danger" type="button" id="e-del">Delete this tender</button>':'');
+ openSheet(id?"Tender":"New tender",b,function(){
+  var o={title:val("e-title"),client:val("e-client"),deadline:val("e-deadline"),fit:val("e-fit"),status:val("e-status"),stage:val("e-stage"),route:val("e-route"),next:val("e-next"),funding:val("e-funding"),link:val("e-link"),notes:val("e-notes")};
+  if(!o.title){toast("Write the tender's name");return}
+  if(o.link&&!/^https?:\/\//i.test(o.link))o.link="https://"+o.link;
+  if(id)Object.assign(t,o);else{o.id=uid();o.checklist=ck(["Company profile","Registration and legal documents","Similar past projects with references","Team CVs","Certificates","Technical proposal","Financial proposal (set by the team)"]);S.tenders.push(o)}
+  closeSheet();render();save();toast(id?"Saved":"Tender added")});
+ if(id){$("e-ck").onclick=function(){closeSheet();show("k")};
+  $("e-del").onclick=function(){if(!confirm("Delete this tender and its checklist? This cannot be undone."))return;S.tenders=S.tenders.filter(function(x){return x.id!==id});closeSheet();render();save();toast("Deleted")}}
+}
+function editLib(id){
+ var x=id?S.library.filter(function(y){return y.id===id})[0]:{type:lf!=="all"?lf:"Certificate",name:"",owner:"",expiry:"",link:"",notes:""};
+ if(!x)return;
+ var b=fld("Type",sel("l-type",LTYPE,x.type))+fld("Name",inp("l-name",x.name,"text","ISO 9001, CV of …, eTOD project in …"))+fld("Person, client or issuer",inp("l-owner",x.owner))+
+ fld("Expiry date (leave empty if none)",inp("l-exp",x.expiry,"date"))+fld("Link to the file",inp("l-link",x.link,"url","https://drive.google.com/…"))+(x.link?'<p style="margin:-4px 0 12px"><a class="lnk" href="'+esc(x.link)+'" target="_blank" rel="noopener">Open the file ↗</a></p>':'')+
+ fld("Notes",'<textarea id="l-notes">'+esc(x.notes)+'</textarea>')+(id?'<button class="danger" type="button" id="l-del">Delete from the library</button>':'');
+ openSheet(id?"Library item":"Add to library",b,function(){
+  var o={type:val("l-type"),name:val("l-name"),owner:val("l-owner"),expiry:val("l-exp"),link:val("l-link"),notes:val("l-notes")};
+  if(!o.name){toast("Write the name");return}
+  if(o.link&&!/^https?:\/\//i.test(o.link))o.link="https://"+o.link;
+  if(id)Object.assign(x,o);else{o.id=uid();S.library.push(o)}
+  closeSheet();render();save();toast(id?"Saved":"Added to the library")});
+ if(id)$("l-del").onclick=function(){if(!confirm("Delete this item from the library?"))return;S.library=S.library.filter(function(y){return y.id!==id});closeSheet();render();save();toast("Deleted")};
+}
+function moreSheet(){
+ var dark=document.documentElement.getAttribute("data-theme");
+ var u=firebase.auth().currentUser;
+ openSheet("More",'<p class="sub">Signed in as '+esc(u&&u.email||"")+'</p>'+
+ '<button class="btn" type="button" id="m-th">◐ Theme: '+(dark||"automatic")+'</button>'+
+ '<button class="btn" type="button" id="m-bk">⬇ Download a backup file</button>'+
+ '<button class="btn" type="button" id="m-out">Sign out</button>'+
+ '<p class="sub" style="margin-top:16px">'+VER+' · Designed by Khalid Naguib</p>');
+ $("m-th").onclick=function(){var n=dark==="dark"?"light":dark==="light"?"":"dark";if(n)document.documentElement.setAttribute("data-theme",n);else document.documentElement.removeAttribute("data-theme");try{localStorage.setItem("tr_theme",n)}catch(e){}moreSheet()};
+ $("m-bk").onclick=function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:"application/json"}));a.download="tender-radar-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove()};
+ $("m-out").onclick=function(){closeSheet();firebase.auth().signOut()};
+}
+
+function show(v){view=v;document.querySelectorAll("nav button").forEach(function(b){b.setAttribute("aria-selected",b.dataset.v===v)});
+ document.querySelectorAll(".view").forEach(function(s){s.classList.toggle("on",s.id==="v-"+v)});
+ $("add").classList.toggle("on",v==="t"||v==="l")}
+
+/* ---------- events ---------- */
+document.addEventListener("click",function(e){
+ var n=e.target.closest("nav button");if(n)return show(n.dataset.v);
+ var c=e.target.closest("[data-t]");if(c&&c.tagName==="BUTTON")return editTender(c.dataset.t);
+ var l=e.target.closest("[data-l]");if(l&&l.tagName==="BUTTON")return editLib(l.dataset.l);
+ var f=e.target.closest("#tseg button");if(f){tf=f.dataset.f;return rT()}
+ var g=e.target.closest("#lseg button");if(g){lf=g.dataset.f;return rL()}
+ var ip=e.target.closest(".info");if(ip){$(ip.dataset.tip).classList.toggle("on");return}
+ var ab=e.target.closest("[data-ab]");if(ab){addItem(ab.dataset.ab);return}
+});
+document.addEventListener("change",function(e){var c=e.target.dataset&&e.target.dataset.ck;if(!c)return;var p=c.split("|"),t=S.tenders.filter(function(x){return x.id===p[0]})[0];if(!t)return;
+ (t.checklist||[]).forEach(function(i){if(i.id===p[1])i.d=e.target.checked});render();save()});
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.ai){e.preventDefault();addItem(e.target.dataset.ai)}});
+function addItem(tid){var i=document.querySelector('[data-ai="'+tid+'"]'),v=i&&i.value.trim();if(!v)return;var t=S.tenders.filter(function(x){return x.id===tid})[0];if(!t)return;t.checklist=t.checklist||[];t.checklist.push({id:uid(),t:v,d:false});render();save()}
+$("add").onclick=function(){if(view==="l")editLib(null);else editTender(null)};
+$("more").onclick=moreSheet;$("mask").onclick=closeSheet;
+
+/* ---------- sign-in ---------- */
+try{firebase.initializeApp(CFG);DB=firebase.firestore();}catch(e){$("gmsg").textContent="Could not start. Reload the page."}
+var au=firebase.auth();
+$("gbtn").onclick=function(){var p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});
+ au.signInWithPopup(p).catch(function(e){if(e&&(e.code=="auth/popup-blocked"||e.code=="auth/operation-not-supported-in-this-environment"))return au.signInWithRedirect(p);$("gmsg").textContent="Sign-in failed: "+(e&&e.code||"error")})};
+au.onAuthStateChanged(function(u){
+ if(!u){S=null;$("app").hidden=true;$("gate").style.display="flex";$("gmsg").textContent="Private app. Sign in to continue.";return}
+ if(String(u.email||"").toLowerCase()!==OWNER){$("gmsg").textContent="This account has no access.";au.signOut();return}
+ $("gate").style.display="none";$("app").hidden=false;start(u)});
+})();
+</script>
+</body>
+</html>
