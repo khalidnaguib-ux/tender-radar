@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v14</title>
+<title>Tender Radar v15</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tender Radar">
@@ -152,7 +152,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v14</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v15</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -181,7 +181,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v14";
+var VER="Tender Radar v15";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
 // This app keeps its data in its own document "tr-data" inside the owner's private area. It never reads or writes any other document.
@@ -396,7 +396,7 @@ function exportText(){var L=exportList(),d=new Date(),soon=L.filter(function(t){
   if(c.length){o+="   Requirements ("+r+" of "+c.length+" ready):\n";c.forEach(function(x){o+="     "+(x.d?"[x] ":"[ ] ")+x.t+"\n"})}
   if(t.notes)o+="   Notes: "+t.notes+"\n";
   if(t.link)o+="   Source: "+t.link+"\n"});
- return o+"\n— Sent from Tender Radar"}
+ var B=brand();return o+"\nBest regards,\n"+(B.signer||"Khalid Naguib")+(B.title?"\n"+B.title:"")+(B.phone?"\n"+B.phone:"")}
 function printReport(){var L=exportList(),d=new Date();
  var h='<h1>Active tenders</h1><p class="s">'+esc(fd(ymd(d)))+' · '+L.length+' active · fit, deadlines and requirements</p>'+L.map(function(t,i){var n=dleft(t.deadline),c=t.checklist||[],r=c.filter(function(x){return x.d}).length;
   return'<div class="t"><h2>'+(i+1)+'. '+esc(t.title)+'</h2><table>'+[["Client",t.client],["Deadline",t.deadline?fd(t.deadline)+(n!=null?(n<0?" (passed)":" ("+n+" days left)"):""):"Not set yet"],["Fit",t.fit],["Stage",t.stage],["Status",t.status],["Our route",t.route],["Next step",t.next],["Funding",t.funding],["Notes",t.notes],["Source",t.link]].filter(function(x){return x[1]}).map(function(x){return'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>'}).join('')+'</table>'+
