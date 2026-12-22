@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v05</title>
+<title>Tender Radar v06</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tender Radar">
@@ -36,7 +36,7 @@ main{flex:1;position:relative;overflow:hidden}
 .view{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:14px 14px 96px;display:none}
 .view.on{display:block}
 nav{flex:none;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
-nav button{flex:1;background:none;border:0;padding:8px 2px 9px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--mu);position:relative}
+nav button{flex:1;min-width:0;background:none;border:0;padding:8px 0 9px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--mu);position:relative}
 nav button svg{width:23px;height:23px}
 nav button[aria-selected=true]{color:var(--tx);font-weight:600}
 nav button[aria-selected=true] svg{color:#d48a10}
@@ -124,6 +124,14 @@ h2{font-size:21px;margin:2px 0 2px}
 .acts button,.acts a{flex:1;border:1px solid var(--bd);background:var(--fr);border-radius:11px;padding:9px;text-align:center;font-size:14px;color:var(--tx);text-decoration:none}
 .acts .yes{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700}
 .p-Unscored{background:#e7e8ea;color:#40454d}
+.st{font-size:11.5px;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.s-New{background:#dbeafe;color:#1e3a8a}.s-Contacted{background:#e0e7ff;color:#3730a3}.s-Qualified{background:#ede9fe;color:#5b21b6}.s-Proposal{background:#fef3c7;color:#78350f}.s-Negotiation{background:#ffedd5;color:#7c2d12}.s-Won{background:#d9f2e3;color:#145c33}.s-Lost{background:#e7e8ea;color:#40454d}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:12px;touch-action:pan-x}
+.chips button{flex:none;border:1px solid var(--bd);background:var(--card);border-radius:999px;padding:6px 11px;font-size:13px}
+.chips button.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.note{border-top:1px solid var(--fr);padding:7px 0;font-size:13.5px}.note i{display:block;font-style:normal;color:var(--mu);font-size:11.5px}
+.chat{font-size:13px;background:var(--fr);border-radius:12px;padding:8px 10px;margin-top:6px;max-height:260px;overflow-y:auto}
+.chat p{margin:4px 0}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 80px);background:#14181f;color:#fff;padding:9px 14px;border-radius:999px;font-size:13.5px;z-index:60;display:none;max-width:90%;text-align:center}
 .toast.on{display:block}
 </style>
@@ -140,12 +148,13 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v05</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v06</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
  <section class="view" id="v-r"></section>
  <section class="view on" id="v-t"></section>
+ <section class="view" id="v-d"></section>
  <section class="view" id="v-c"></section>
  <section class="view" id="v-l"></section>
  <section class="view" id="v-k"></section>
@@ -154,6 +163,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <nav role="tablist">
  <button data-v="r" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 12L5 5"/><path d="M19.07 4.93A10 10 0 1 1 4.93 19.07"/><path d="M16.24 7.76A6 6 0 1 1 7.76 16.24"/><circle cx="12" cy="12" r="1.5"/></svg>Radar<i class="bdg" id="b-r"></i></button>
  <button data-v="t" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/></svg>Tenders<i class="bdg" id="b-t"></i></button>
+ <button data-v="d" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-4 3.5-6 6.5-6s5.7 2 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14c1.6.8 2.7 2.8 3 6"/></svg>Leads<i class="bdg" id="b-d"></i></button>
  <button data-v="c" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</button>
  <button data-v="l" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h5v16H4zM10 4h5v16h-5zM16 5l4 1-3 14-4-1"/></svg>Library<i class="bdg" id="b-l"></i></button>
  <button data-v="k" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M3.5 18l1.5 1.5 2.5-2.5"/></svg>Checklist</button>
@@ -166,11 +176,12 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v05";
+var VER="Tender Radar v06";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
 // This app keeps its data in its own document "tr-data" inside the owner's private area. It never reads or writes any other document.
 var DOC="tr-data";
+var LEADS_URL="https://uats.gangahoria.workers.dev";
 var RADAR_URL="https://tender-radar.gangahoria.workers.dev";
 var $=function(id){return document.getElementById(id)};
 var AUTO=false, S=null, DB=null, UID=null, REF=null, saveT=null, view="t", tf="active", lf="all";
@@ -204,7 +215,7 @@ function start(user){
  REF.onSnapshot(function(q){
   if(q.metadata&&q.metadata.hasPendingWrites)return;
   if(!q.exists){S=seed();save();render();return}
-  try{var d=JSON.parse((q.data()||{}).j||"{}");if(d&&d.tenders){S=d;if(!S.library)S.library=[];render();setSync("Saved",true);if(!AUTO){AUTO=true;var L=radar().last;setTimeout(function(){scan(true)},1200)}}}catch(e){toast("Could not read the data")}
+  try{var d=JSON.parse((q.data()||{}).j||"{}");if(d&&d.tenders){S=d;if(!S.library)S.library=[];render();setSync("Saved",true);if(!AUTO){AUTO=true;var L=radar().last;setTimeout(function(){scan(true)},1200);setTimeout(function(){syncLeads(false)},1800)}}}catch(e){toast("Could not read the data")}
  },function(e){setSync("No access",false);toast("No access to the data: "+(e&&e.code||"error"))});
 }
 
@@ -234,13 +245,14 @@ function rT(){
 function libState(x){var n=dleft(x.expiry);if(n==null)return{c:"",t:"No expiry date"};if(n<0)return{c:"bad",t:"Expired "+(-n)+" days ago"};if(n<=60)return{c:"warn",t:"Expires in "+n+" days"};return{c:"ok",t:"Valid until "+fd(x.expiry)}}
 function rC(){
  var ev=[];S.tenders.forEach(function(t){if(t.deadline&&active(t))ev.push({k:"t",id:t.id,d:t.deadline,ttl:t.title,sub:t.client})});
+ (S.crm&&S.crm.leads||[]).forEach(function(x){if(x.nextDate&&lopen(x))ev.push({k:"d",id:x.id,d:x.nextDate,ttl:(x.next||"Follow up")+": "+(x.name||x.email),sub:x.stage+(x.organisation?" · "+x.organisation:"")})});
  S.library.forEach(function(x){if(x.expiry)ev.push({k:"l",id:x.id,d:x.expiry,ttl:x.name+" expires",sub:x.type+(x.owner?" · "+x.owner:"")})});
  ev.sort(function(a,b){return pd(a.d)-pd(b.d)});
  var g={past:[],week:[],month:[],later:[]};
  ev.forEach(function(e){var n=dleft(e.d);(n<0?g.past:n<=7?g.week:n<=31?g.month:g.later).push(e)});
  var nd=S.tenders.filter(function(t){return!t.deadline&&active(t)});
- function sec(name,a){if(!a.length)return'';return'<div class="grp">'+name+'</div>'+a.map(function(e){var n=dleft(e.d);return'<button class="card" data-'+e.k+'="'+e.id+'"><div class="row"><div class="main"><div class="ttl">'+esc(e.ttl)+'</div><div class="meta">'+esc(e.sub)+'</div><div class="pills"><span class="pill">'+(e.k=="t"?"Tender deadline":"Library expiry")+'</span></div></div><div class="days '+(n<0||n<=7?"red":n<=21?"amb":"")+'"><b>'+fd(e.d).split(" ").slice(0,2).join(" ")+'</b><span>'+(n<0?(-n)+" d ago":n==0?"today":n+" d")+'</span></div></div></button>'}).join('')}
- var h='<h2>Calendar</h2><p class="sub">Tender deadlines and library expiry dates.</p>'+sec("Past due",g.past)+sec("This week",g.week)+sec("This month",g.month)+sec("Later",g.later)+
+ function sec(name,a){if(!a.length)return'';return'<div class="grp">'+name+'</div>'+a.map(function(e){var n=dleft(e.d);return'<button class="card" data-'+e.k+'="'+e.id+'"><div class="row"><div class="main"><div class="ttl">'+esc(e.ttl)+'</div><div class="meta">'+esc(e.sub)+'</div><div class="pills"><span class="pill">'+(e.k=="t"?"Tender deadline":e.k=="d"?"Lead follow-up":"Library expiry")+'</span></div></div><div class="days '+(n<0||n<=7?"red":n<=21?"amb":"")+'"><b>'+fd(e.d).split(" ").slice(0,2).join(" ")+'</b><span>'+(n<0?(-n)+" d ago":n==0?"today":n+" d")+'</span></div></div></button>'}).join('')}
+ var h='<h2>Calendar</h2><p class="sub">Tender deadlines, lead follow-ups and library expiry dates.</p>'+sec("Past due",g.past)+sec("This week",g.week)+sec("This month",g.month)+sec("Later",g.later)+
  (nd.length?'<div class="grp">Date not set yet</div>'+nd.map(tCard).join(''):'');
  if(!ev.length&&!nd.length)h+='<div class="empty">Nothing dated yet.</div>';
  $("v-c").innerHTML=h;
@@ -294,7 +306,64 @@ function radarAdd(id){var R=radar(),x=R.items.filter(function(y){return y.id===i
  S.tenders.push({id:uid(),title:x.title,client:x.client,deadline:x.deadline||"",fit:FIT.indexOf(x.fit)>=0?x.fit:"Medium",status:"Not started",stage:/interest|prequal/i.test(x.type||"")?"Registration":"Open bid",route:"",next:"Read the notice and decide: bid, partner or skip",funding:x.funding||"",link:x.link||"",notes:(x.type?x.type+". ":"")+(x.why?"Radar: "+x.why:""),checklist:ck(["Read the full notice and documents","Decide: bid alone, with a partner, or skip","Company profile","Registration and legal documents","Similar past projects with references","Team CVs","Certificates","Technical proposal","Financial proposal (set by the team)"])});
  R.items=R.items.filter(function(y){return y.id!==id});R.seen.push(id);render();save();toast("Added to Tenders")}
 function radarDis(id){var R=radar();R.items=R.items.filter(function(y){return y.id!==id});R.seen.push(id);if(R.seen.length>3000)R.seen=R.seen.slice(-3000);render();save()}
-function render(){if(!S)return;rR();rT();rC();rL();rK()}
+var STAGES=["New","Contacted","Qualified","Proposal","Negotiation","Won","Lost"],df="open",SYNCING=false;
+function crm(){if(!S.crm)S.crm={leads:[],last:""};return S.crm}
+function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function plus(n){var d=today();d.setDate(d.getDate()+n);return ymd(d)}
+function lopen(x){return x.stage!=="Won"&&x.stage!=="Lost"}
+function due(x){var n=dleft(x.nextDate);return lopen(x)&&n!=null&&n<=0}
+function token(){var u=firebase.auth().currentUser;return u?u.getIdToken():Promise.reject(new Error("not signed in"))}
+function api(path,body){return token().then(function(t){return fetch(LEADS_URL+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+t},body:JSON.stringify(body||{})})}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||("HTTP "+r.status));return d})})}
+function syncLeads(manual){
+ if(SYNCING||!S)return;SYNCING=true;if(view==="d")rD();
+ api("/admin/leads").then(function(d){var C=crm(),added=0;
+  (d.leads||[]).forEach(function(r){var x=C.leads.filter(function(y){return y.rid===r.id})[0],em=/@/.test(r.contact||"")?r.contact:"",ph=em?"":(r.contact||"");
+   if(!x){C.leads.push({id:uid(),rid:r.id,name:r.name||"",organisation:r.organisation||"",email:em,phone:ph,country:r.country||"",language:r.language||"",source:"Website assistant",interests:r.interests||[],summary:r.summary||r.interest||"",chat:r.chat||[],stage:"New",next:"Reply to the enquiry",nextDate:plus(1),notes:[{at:r.first||new Date().toISOString(),t:"Lead came in from the website assistant"}],first:r.first,last:r.last});added++}
+   else{var seenL=x.last;x.interests=Array.from(new Set((x.interests||[]).concat(r.interests||[])));x.chat=r.chat||x.chat;if(r.summary)x.summary=r.summary;
+    if(r.last&&seenL&&r.last>seenL){x.notes=(x.notes||[]).concat([{at:r.last,t:"Came back to the website assistant"}]);if(lopen(x)){x.next="Follow up on the new questions";x.nextDate=plus(0)}}x.last=r.last}});
+  C.last=new Date().toISOString();SYNCING=false;render();save();if(manual||added)toast(added?added+" new lead"+(added>1?"s":""):"Leads are up to date")})
+ .catch(function(e){SYNCING=false;if(view==="d")rD();if(manual)toast("Leads: "+(e&&e.message||"no connection"))});
+}
+function lCard(x){var n=dleft(x.nextDate),cls=!lopen(x)||n==null?"gry":n<=0?"red":n<=2?"amb":"";
+ return'<button class="card" data-d="'+x.id+'"><div class="row"><div class="main"><div class="ttl">'+esc(x.name||x.email||"Lead")+'</div><div class="meta">'+esc([x.organisation,x.country].filter(Boolean).join(" · ")||x.email||"")+'</div><div class="pills"><span class="st s-'+esc(x.stage)+'">'+esc(x.stage)+'</span>'+(x.interests||[]).slice(0,3).map(function(i){return'<span class="pill">'+esc(i)+'</span>'}).join('')+'</div></div>'+
+ (lopen(x)&&x.nextDate?'<div class="days '+cls+'"><b>'+(n<0?(-n):n==0?"!":n)+'</b><span>'+(n<0?"days late":n==0?"today":n==1?"day":"days")+'</span></div>':'')+'</div>'+(lopen(x)&&x.next?'<div class="next"><i>Next:</i> '+esc(x.next)+'</div>':'')+'</button>'}
+function rD(){var C=crm(),L=C.leads.slice().sort(function(a,b){var o=(lopen(b)-lopen(a));if(o)return o;return String(a.nextDate||"9").localeCompare(String(b.nextDate||"9"))});
+ var cnt={};STAGES.forEach(function(k){cnt[k]=0});L.forEach(function(x){cnt[x.stage]=(cnt[x.stage]||0)+1});
+ var list=df==="open"?L.filter(lopen):df==="due"?L.filter(due):df==="all"?L:L.filter(function(x){return x.stage===df});
+ var h='<h2>Leads<button class="info" data-tip="dtip">i</button></h2><p class="sub">Every enquiry from the website assistant, from first contact to won.</p><div class="tip" id="dtip">Leads from the United ATS assistant arrive here by themselves, from any phone or computer. Move each one through the stages, set the next action and date, log calls and meetings as notes, and tap Suggest an email: Gemini writes a follow-up from the lead\'s interests and the latest services and course dates, and it opens in your mail app for you to review and send.</div>'+
+ '<button class="scan" id="lsync" type="button"'+(SYNCING?' disabled':'')+'>'+(SYNCING?'Checking for new leads…':'⟳ Check for new leads')+'</button><p class="src">'+(C.last?'Last check: '+new Date(C.last).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):'Not checked yet')+'</p>'+
+ '<div class="chips" id="dseg"><button data-f="open" class="'+(df=="open"?"on":"")+'">Active '+L.filter(lopen).length+'</button><button data-f="due" class="'+(df=="due"?"on":"")+'">Due '+L.filter(due).length+'</button>'+STAGES.map(function(k){return'<button data-f="'+k+'" class="'+(df==k?"on":"")+'">'+k+' '+cnt[k]+'</button>'}).join('')+'<button data-f="all" class="'+(df=="all"?"on":"")+'">All</button></div>';
+ h+=list.length?list.map(lCard).join(''):'<div class="empty">'+(C.leads.length?"No leads in this view.":"No leads yet. They arrive here when a visitor leaves details in the United ATS assistant. You can also tap + to add one.")+'</div>';
+ $("v-d").innerHTML=h;var b=$("b-d"),k=C.leads.filter(function(x){return x.stage==="New"||due(x)}).length;b.textContent=k;b.classList.toggle("on",k>0)}
+function editLead(id){var C=crm(),x=id?C.leads.filter(function(y){return y.id===id})[0]:{name:"",organisation:"",email:"",phone:"",country:"",source:"Manual",interests:[],summary:"",stage:"New",next:"First contact",nextDate:plus(1),notes:[]};if(!x)return;
+ var b=fld("Name",inp("d-name",x.name))+fld("Organisation",inp("d-org",x.organisation))+'<div class="two">'+fld("Email",inp("d-email",x.email,"email"))+fld("Phone",inp("d-phone",x.phone,"tel"))+'</div>'+
+ '<div class="two">'+fld("Country",inp("d-country",x.country))+fld("Stage",sel("d-stage",STAGES,x.stage))+'</div>'+
+ '<div class="two">'+fld("Next action",inp("d-next",x.next))+fld("Next date",inp("d-date",x.nextDate,"date"))+'</div>'+
+ fld("Interests (comma between)",inp("d-int",(x.interests||[]).join(", ")))+fld("What they want",'<textarea id="d-sum">'+esc(x.summary)+'</textarea>')+
+ (id?'<button class="btn" type="button" id="d-mail" style="background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700;text-align:center">✉ Suggest an email</button>':'')+
+ (id?'<div class="grp">Notes and history</div><div class="addrow" style="margin:0 0 6px"><input id="d-note" placeholder="Call, meeting, reply…"><button type="button" id="d-addn">Add</button></div>'+(x.notes||[]).slice().reverse().map(function(n){return'<div class="note"><i>'+esc(new Date(n.at).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}))+'</i>'+esc(n.t)+'</div>'}).join(''):'')+
+ (x.chat&&x.chat.length?'<details style="margin-top:10px"><summary style="color:var(--mu);font-size:13.5px">Website chat ('+x.chat.length+' messages)</summary><div class="chat">'+x.chat.map(function(m){return'<p'+(/[\u0600-\u06FF]/.test(m.text)?' dir="rtl"':'')+'><b>'+(m.role==="visitor"?"Visitor":"Assistant")+':</b> '+esc(m.text)+'</p>'}).join('')+'</div></details>':'')+
+ (id?'<button class="danger" type="button" id="d-del">Delete this lead</button>':'');
+ function collect(){return{name:val("d-name"),organisation:val("d-org"),email:val("d-email"),phone:val("d-phone"),country:val("d-country"),stage:val("d-stage"),next:val("d-next"),nextDate:val("d-date"),interests:val("d-int").split(",").map(function(s){return s.trim()}).filter(Boolean),summary:val("d-sum")}}
+ openSheet(id?"Lead":"New lead",b,function(){var o=collect();if(!o.name&&!o.email){toast("Write a name or email");return}
+  if(id){if(o.stage!==x.stage)x.notes=(x.notes||[]).concat([{at:new Date().toISOString(),t:"Stage: "+x.stage+" → "+o.stage}]);Object.assign(x,o)}else{o.id=uid();o.source="Manual";o.notes=[{at:new Date().toISOString(),t:"Lead added by hand"}];C.leads.push(o)}
+  closeSheet();render();save();toast(id?"Saved":"Lead added")});
+ if(!id)return;
+ $("d-addn").onclick=function(){var v=val("d-note");if(!v)return;Object.assign(x,collect());x.notes=(x.notes||[]).concat([{at:new Date().toISOString(),t:v}]);save();render();editLead(id)};
+ $("d-del").onclick=function(){if(!confirm("Delete this lead and its history?"))return;C.leads=C.leads.filter(function(y){return y.id!==id});closeSheet();render();save();toast("Deleted")};
+ $("d-mail").onclick=function(){Object.assign(x,collect());save();var btn=$("d-mail");btn.disabled=true;btn.textContent="Writing the email…";
+  api("/admin/email",{lead:{name:x.name,organisation:x.organisation,country:x.country,language:x.language,interests:x.interests,summary:x.summary,stage:x.stage,notes:(x.notes||[]).slice(-5).map(function(n){return n.t})}})
+  .then(function(d){mailSheet(x,d.subject||"",d.body||"")}).catch(function(e){btn.disabled=false;btn.textContent="✉ Suggest an email";toast("Email: "+(e&&e.message||"no connection"))})};
+}
+function mailSheet(x,subj,body){
+ openSheet("Email to "+(x.name||x.email),fld("To",inp("m-to",x.email,"email"))+fld("Subject",inp("m-sub",subj))+fld("Message",'<textarea id="m-body" style="min-height:260px"'+(/[\u0600-\u06FF]/.test(body)?' dir="rtl"':'')+'>'+esc(body)+'</textarea>')+
+ '<button class="btn" type="button" id="m-open" style="background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700;text-align:center">Open in Mail</button><button class="btn" type="button" id="m-copy" style="text-align:center">Copy the message</button><p class="sub" style="margin-top:10px">Read it and change anything before you send. Opening it in Mail logs it on the lead and moves a New lead to Contacted.</p>');
+ $("m-open").onclick=function(){var to=val("m-to");if(!to){toast("Add an email address");return}
+  x.notes=(x.notes||[]).concat([{at:new Date().toISOString(),t:"Email: "+val("m-sub")}]);if(x.stage==="New"){x.stage="Contacted";x.notes.push({at:new Date().toISOString(),t:"Stage: New → Contacted"})}x.email=to;x.next="Wait for a reply, then call";x.nextDate=plus(3);save();render();
+  location.href="mailto:"+encodeURIComponent(to)+"?subject="+encodeURIComponent(val("m-sub"))+"&body="+encodeURIComponent($("m-body").value)};
+ $("m-copy").onclick=function(){var t=val("m-sub")+"\n\n"+$("m-body").value;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast("Copied")},function(){toast("Could not copy")})};
+}
+function render(){if(!S)return;rR();rT();rD();rC();rL();rK()}
 
 /* ---------- sheets ---------- */
 function openSheet(title,body,onSave){
@@ -355,12 +424,15 @@ function moreSheet(){
 
 function show(v){view=v;document.querySelectorAll("nav button").forEach(function(b){b.setAttribute("aria-selected",b.dataset.v===v)});
  document.querySelectorAll(".view").forEach(function(s){s.classList.toggle("on",s.id==="v-"+v)});
- $("add").classList.toggle("on",v==="t"||v==="l")}
+ $("add").classList.toggle("on",v==="t"||v==="l"||v==="d")}
 
 /* ---------- events ---------- */
 document.addEventListener("click",function(e){
  var n=e.target.closest("nav button");if(n)return show(n.dataset.v);
  var c=e.target.closest("[data-t]");if(c&&c.tagName==="BUTTON")return editTender(c.dataset.t);
+ var dd=e.target.closest("[data-d]");if(dd&&dd.tagName==="BUTTON")return editLead(dd.dataset.d);
+ var ds=e.target.closest("#dseg button");if(ds){df=ds.dataset.f;return rD()}
+ if(e.target.closest("#lsync")){syncLeads(true);return}
  var l=e.target.closest("[data-l]");if(l&&l.tagName==="BUTTON")return editLib(l.dataset.l);
  var f=e.target.closest("#tseg button,#tstat button");if(f){tf=(f.classList.contains("stat")&&tf===f.dataset.f&&tf!=="active")?"active":f.dataset.f;return rT()}
  var g=e.target.closest("#lseg button");if(g){lf=g.dataset.f;return rL()}
@@ -374,7 +446,7 @@ document.addEventListener("change",function(e){var c=e.target.dataset&&e.target.
  (t.checklist||[]).forEach(function(i){if(i.id===p[1])i.d=e.target.checked});render();save()});
 document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.ai){e.preventDefault();addItem(e.target.dataset.ai)}});
 function addItem(tid){var i=document.querySelector('[data-ai="'+tid+'"]'),v=i&&i.value.trim();if(!v)return;var t=S.tenders.filter(function(x){return x.id===tid})[0];if(!t)return;t.checklist=t.checklist||[];t.checklist.push({id:uid(),t:v,d:false});render();save()}
-$("add").onclick=function(){if(view==="l")editLib(null);else editTender(null)};
+$("add").onclick=function(){if(view==="l")editLib(null);else if(view==="d")editLead(null);else editTender(null)};
 $("more").onclick=moreSheet;$("mask").onclick=closeSheet;
 
 /* ---------- sign-in ---------- */
