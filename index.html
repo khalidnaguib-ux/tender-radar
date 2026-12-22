@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v11</title>
+<title>Tender Radar v12</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tender Radar">
@@ -152,7 +152,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v11</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v12</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -181,7 +181,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v11";
+var VER="Tender Radar v12";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
 // This app keeps its data in its own document "tr-data" inside the owner's private area. It never reads or writes any other document.
@@ -324,7 +324,7 @@ function api(path,body,ms){var ac=window.AbortController?new AbortController():n
 function syncLeads(manual){
  if(SYNCING||!S)return;SYNCING=true;if(view==="d")rD();
  api("/admin/leads").then(function(d){var C=crm(),added=0;
-  (d.leads||[]).forEach(function(r){var x=C.leads.filter(function(y){return y.rid===r.id})[0],em=/@/.test(r.contact||"")?r.contact:"",ph=em?"":(r.contact||"");
+  (d.leads||[]).forEach(function(r){var x=C.leads.filter(function(y){return y.rid===r.id})[0],em=/@/.test(r.contact||"")?r.contact:"",ph=!em&&/^\+?[\d\s()-]{7,}$/.test(r.contact||"")?r.contact:"";
    if(!x){C.leads.push({id:uid(),rid:r.id,name:r.name||"",organisation:r.organisation||"",email:em,phone:ph,country:r.country||"",language:r.language||"",source:"Website assistant",interests:r.interests||[],summary:r.summary||r.interest||"",chat:r.chat||[],stage:"New",next:"Reply to the enquiry",nextDate:plus(1),notes:[{at:r.first||new Date().toISOString(),t:"Lead came in from the website assistant"}],first:r.first,last:r.last});added++}
    else{var seenL=x.last;x.interests=Array.from(new Set((x.interests||[]).concat(r.interests||[])));x.chat=r.chat||x.chat;if(r.summary)x.summary=r.summary;
     if(r.last&&seenL&&r.last>seenL){x.notes=(x.notes||[]).concat([{at:r.last,t:"Came back to the website assistant"}]);if(lopen(x)){x.next="Follow up on the new questions";x.nextDate=plus(0)}}x.last=r.last}});
