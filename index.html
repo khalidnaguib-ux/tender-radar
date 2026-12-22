@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v08</title>
+<title>Tender Radar v09</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tender Radar">
@@ -132,6 +132,8 @@ h2{font-size:21px;margin:2px 0 2px}
 .note{border-top:1px solid var(--fr);padding:7px 0;font-size:13.5px}.note i{display:block;font-style:normal;color:var(--mu);font-size:11.5px}
 .chat{font-size:13px;background:var(--fr);border-radius:12px;padding:8px 10px;margin-top:6px;max-height:260px;overflow-y:auto}
 .chat p{margin:4px 0}
+#printout{display:none}
+@media print{body{position:static!important;overflow:visible!important;background:#fff!important;color:#000!important}.app,.mask,.sheet,.toast,.gate{display:none!important}#printout{display:block!important;font:11pt/1.45 Georgia,serif;color:#000;padding:0}#printout h1{font:700 18pt system-ui,sans-serif;margin:0 0 2px}#printout .s{color:#555;margin:0 0 14px}#printout .t{break-inside:avoid;border-top:1px solid #bbb;padding:10px 0}#printout h2{font:700 12.5pt system-ui,sans-serif;margin:0 0 4px}#printout table{border-collapse:collapse;font-size:10pt}#printout td{padding:1px 10px 1px 0;vertical-align:top}#printout td:first-child{color:#555;white-space:nowrap}#printout ul{margin:3px 0 0 18px;padding:0}}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 80px);background:#14181f;color:#fff;padding:9px 14px;border-radius:999px;font-size:13.5px;z-index:60;display:none;max-width:90%;text-align:center}
 .toast.on{display:block}
 </style>
@@ -148,7 +150,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v08</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v09</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -173,10 +175,11 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="mask" id="mask"></div>
 <div class="sheet" id="sheet"><div class="sh-h" id="shh"></div><div class="sh-b" id="shb"></div></div>
 <div class="toast" id="toast"></div>
+<div id="printout"></div>
 
 <script>
 (function(){
-var VER="Tender Radar v08";
+var VER="Tender Radar v09";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
 // This app keeps its data in its own document "tr-data" inside the owner's private area. It never reads or writes any other document.
@@ -235,7 +238,7 @@ function tCard(t){var p=ckProg(t);
 function rT(){
  var L=S.tenders.slice().sort(sortT), act=L.filter(active), soon=act.filter(function(t){var n=dleft(t.deadline);return n!=null&&n>=0&&n<=7}).length, hi=act.filter(function(t){return t.fit==="High"}).length;
  var list=tf==="active"?act:tf==="done"?L.filter(function(t){return!active(t)}):tf==="soon"?act.filter(function(t){var n=dleft(t.deadline);return n!=null&&n>=0&&n<=7}):tf==="high"?act.filter(function(t){return t.fit==="High"}):L;
- var h='<h2>Tenders</h2><p class="sub">Open tenders that match the company, nearest deadline first.</p>'+
+ var h='<h2 style="display:flex;align-items:center;justify-content:space-between">Tenders<button type="button" id="exp" style="font-size:14px;font-weight:600;border:1px solid var(--bd);background:var(--card);border-radius:999px;padding:7px 13px">⇪ Export</button></h2><p class="sub">Open tenders that match the company, nearest deadline first.</p>'+
  '<div class="stats" id="tstat"><button class="stat'+(tf=="active"?" on":"")+'" data-f="active"><b>'+act.length+'</b><span>Active</span></button><button class="stat'+(tf=="soon"?" on":"")+'" data-f="soon"><b style="color:var(--bad)">'+soon+'</b><span>Close in 7 days</span></button><button class="stat'+(tf=="high"?" on":"")+'" data-f="high"><b style="color:var(--ok)">'+hi+'</b><span>High fit</span></button></div>'+
  '<div class="seg" id="tseg"><button data-f="active" class="'+(tf=="active"?"on":"")+'">Active</button><button data-f="done" class="'+(tf=="done"?"on":"")+'">Finished</button><button data-f="all" class="'+(tf=="all"?"on":"")+'">All</button></div>';
  h+=list.length?list.map(tCard).join(''):'<div class="empty">'+(tf=="done"?"No finished tenders yet.":tf=="soon"?"Nothing closes in the next 7 days.":tf=="high"?"No high-fit tenders right now.":"No tenders here. Tap + to add one.")+'</div>';
@@ -363,6 +366,34 @@ function mailSheet(x,subj,body){
   location.href="mailto:"+encodeURIComponent(to)+"?subject="+encodeURIComponent(val("m-sub"))+"&body="+encodeURIComponent($("m-body").value)};
  $("m-copy").onclick=function(){var t=val("m-sub")+"\n\n"+$("m-body").value;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast("Copied")},function(){toast("Could not copy")})};
 }
+function exportList(){return S.tenders.filter(active).sort(sortT)}
+function exportText(){var L=exportList(),d=new Date(),soon=L.filter(function(t){var n=dleft(t.deadline);return n!=null&&n>=0&&n<=7}).length,hi=L.filter(function(t){return t.fit==="High"}).length;
+ var o="ACTIVE TENDERS – "+fd(ymd(d))+"\n"+L.length+" active · "+soon+" closing within 7 days · "+hi+" high fit\n";
+ L.forEach(function(t,i){var n=dleft(t.deadline),c=t.checklist||[],r=c.filter(function(x){return x.d}).length;
+  o+="\n"+(i+1)+") "+t.title+"\n";
+  if(t.client)o+="   Client: "+t.client+"\n";
+  o+="   Deadline: "+(t.deadline?fd(t.deadline)+(n!=null?(n<0?" (passed "+(-n)+" days ago)":n==0?" (today)":" ("+n+" day"+(n==1?"":"s")+" left)"):""):"not set yet")+"\n";
+  o+="   Fit: "+t.fit+" · Stage: "+t.stage+" · Status: "+t.status+"\n";
+  if(t.route)o+="   Our route: "+t.route+"\n";
+  if(t.next)o+="   Next step: "+t.next+"\n";
+  if(t.funding)o+="   Funding: "+t.funding+"\n";
+  if(c.length){o+="   Requirements ("+r+" of "+c.length+" ready):\n";c.forEach(function(x){o+="     "+(x.d?"[x] ":"[ ] ")+x.t+"\n"})}
+  if(t.notes)o+="   Notes: "+t.notes+"\n";
+  if(t.link)o+="   Source: "+t.link+"\n"});
+ return o+"\n— Sent from Tender Radar"}
+function printReport(){var L=exportList(),d=new Date();
+ var h='<h1>Active tenders</h1><p class="s">'+esc(fd(ymd(d)))+' · '+L.length+' active · fit, deadlines and requirements</p>'+L.map(function(t,i){var n=dleft(t.deadline),c=t.checklist||[],r=c.filter(function(x){return x.d}).length;
+  return'<div class="t"><h2>'+(i+1)+'. '+esc(t.title)+'</h2><table>'+[["Client",t.client],["Deadline",t.deadline?fd(t.deadline)+(n!=null?(n<0?" (passed)":" ("+n+" days left)"):""):"Not set yet"],["Fit",t.fit],["Stage",t.stage],["Status",t.status],["Our route",t.route],["Next step",t.next],["Funding",t.funding],["Notes",t.notes],["Source",t.link]].filter(function(x){return x[1]}).map(function(x){return'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>'}).join('')+'</table>'+
+  (c.length?'<div style="margin-top:4px"><b>Requirements ('+r+' of '+c.length+' ready)</b><ul>'+c.map(function(x){return'<li>'+(x.d?'☑ ':'☐ ')+esc(x.t)+'</li>'}).join('')+'</ul></div>':'')+'</div>'}).join('');
+ $("printout").innerHTML=h;setTimeout(function(){window.print()},100)}
+function exportSheet(){var L=exportList();if(!L.length){toast("No active tenders to export");return}
+ var subj="Active tenders – "+fd(ymd(new Date()))+" ("+L.length+")",txt=exportText();
+ openSheet("Export active tenders",'<p class="sub">'+L.length+' active tenders with deadline, fit, stage, route, next step, notes and every requirement. Edit anything before you send.</p>'+fld("To (optional)",inp("x-to","","email","name@company.com"))+fld("Subject",inp("x-sub",subj))+fld("Message",'<textarea id="x-body" style="min-height:300px;font-size:14px">'+esc(txt)+'</textarea>')+
+ '<button class="btn" type="button" id="x-mail" style="background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700;text-align:center">✉ Open in Mail</button>'+(navigator.share?'<button class="btn" type="button" id="x-share" style="text-align:center">Share… (Outlook, WhatsApp)</button>':'')+'<button class="btn" type="button" id="x-pdf" style="text-align:center">Save as PDF / Print</button><button class="btn" type="button" id="x-copy" style="text-align:center">Copy the text</button>');
+ $("x-mail").onclick=function(){location.href="mailto:"+encodeURIComponent(val("x-to"))+"?subject="+encodeURIComponent(val("x-sub"))+"&body="+encodeURIComponent($("x-body").value)};
+ if($("x-share"))$("x-share").onclick=function(){navigator.share({title:val("x-sub"),text:val("x-sub")+"\n\n"+$("x-body").value}).catch(function(){})};
+ $("x-pdf").onclick=function(){closeSheet();printReport()};
+ $("x-copy").onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(val("x-sub")+"\n\n"+$("x-body").value):Promise.reject()).then(function(){toast("Copied")},function(){toast("Could not copy")})}}
 function render(){if(!S)return;rR();rT();rD();rC();rL();rK()}
 
 /* ---------- sheets ---------- */
@@ -433,6 +464,7 @@ document.addEventListener("click",function(e){
  var dd=e.target.closest("[data-d]");if(dd&&dd.tagName==="BUTTON")return editLead(dd.dataset.d);
  var ds=e.target.closest("#dseg button");if(ds){df=ds.dataset.f;return rD()}
  if(e.target.closest("#lsync")){syncLeads(true);return}
+ if(e.target.closest("#exp")){exportSheet();return}
  var l=e.target.closest("[data-l]");if(l&&l.tagName==="BUTTON")return editLib(l.dataset.l);
  var f=e.target.closest("#tseg button,#tstat button");if(f){tf=(f.classList.contains("stat")&&tf===f.dataset.f&&tf!=="active")?"active":f.dataset.f;return rT()}
  var g=e.target.closest("#lseg button");if(g){lf=g.dataset.f;return rL()}
