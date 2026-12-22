@@ -207,6 +207,53 @@ async function score(items, env) {
   return scores;
 }
 
+// ---- Phone alerts (Web Push). Keys are made once and kept in the store; nothing secret lives in the code. ----
+const FB_PROJECT = "lmd-gemini", OWNER = "gangahoria@gmail.com";
+const b64u = s => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(String(s).length / 4) * 4, "=")), c => c.charCodeAt(0));
+const toB64u = buf => { let t = ""; new Uint8Array(buf).forEach(b => t += String.fromCharCode(b)); return btoa(t).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+let JWKS = null, JWKS_AT = 0;
+async function ownerOk(request) {
+  try {
+    const tok = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    const [h, p, sig] = tok.split("."); if (!sig) return false;
+    const head = JSON.parse(new TextDecoder().decode(b64u(h))), pay = JSON.parse(new TextDecoder().decode(b64u(p)));
+    if (pay.aud !== FB_PROJECT || pay.iss !== "https://securetoken.google.com/" + FB_PROJECT || pay.exp < Date.now() / 1000 || String(pay.email || "").toLowerCase() !== OWNER || !pay.email_verified) return false;
+    if (!JWKS || Date.now() - JWKS_AT > 3600e3) { JWKS = (await (await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com")).json()).keys; JWKS_AT = Date.now(); }
+    const jwk = JWKS.find(k => k.kid === head.kid); if (!jwk) return false;
+    const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(sig), new TextEncoder().encode(h + "." + p));
+  } catch (e) { return false; }
+}
+async function vapidKeys(store) {
+  let v = await store.get("vapid");
+  if (!v) {
+    const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    v = { priv: await crypto.subtle.exportKey("jwk", kp.privateKey), pub: toB64u(await crypto.subtle.exportKey("raw", kp.publicKey)) };
+    await store.put("vapid", v);
+  }
+  return v;
+}
+// Sends an alert to every phone that turned alerts on. The text itself is fetched by the phone from /note.
+async function pushAll(store, note) {
+  await store.put("note", { ...note, at: new Date().toISOString() });
+  const subs = (await store.get("subs")) || []; if (!subs.length) return { sent: 0 };
+  const v = await vapidKeys(store), enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("jwk", v.priv, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const keep = []; let sent = 0, lastErr = "";
+  for (const s of subs) {
+    try {
+      const h = toB64u(enc.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
+      const p = toB64u(enc.encode(JSON.stringify({ aud: new URL(s.endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: "mailto:" + OWNER })));
+      const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, enc.encode(h + "." + p));
+      const r = await fetch(s.endpoint, { method: "POST", headers: { Authorization: `vapid t=${h}.${p}.${toB64u(sig)}, k=${v.pub}`, TTL: "86400", Urgency: "high" } });
+      if (r.status === 404 || r.status === 410) continue;           // phone turned alerts off
+      keep.push(s); if (r.ok) sent++; else lastErr = "push " + r.status + " " + (await r.text()).slice(0, 120);
+    } catch (e) { keep.push(s); lastErr = String(e.message || e); }
+  }
+  await store.put("subs", keep);
+  return { sent, phones: keep.length, error: lastErr };
+}
+
 export class RadarStore extends DurableObject {
   async get(k) { return (await this.ctx.storage.get(k)) ?? null; }
   async put(k, v) { await this.ctx.storage.put(k, v); }
@@ -232,23 +279,44 @@ async function runScan(env) {
   const items = avia.map(x => { const c = keep[x.id] || {}; return { ...x, original: x.title, title: c.en || x.title, fit: c.fit || (scoreError ? "Unscored" : "None"), why: c.why || "" }; })
     .filter(x => x.fit !== "None").map(({ text, project, ...x }) => x)
     .sort((a, b) => (order[a.fit] ?? 3) - (order[b.fit] ?? 3) || String(a.deadline || "9").localeCompare(String(b.deadline || "9")));
-  const result = { at: new Date().toISOString(), sources, checked: todo.length, total: avia.length, items, scoreError };
+  const prev = (await store.get("latest")) || { items: [] }, had = new Set((prev.items || []).map(x => x.id)), seen = new Set((await store.get("seenIds")) || []);
+  const fresh = items.filter(x => !had.has(x.id) && !seen.has(x.id));
+  const result = { at: new Date().toISOString(), sources, checked: todo.length, total: avia.length, items, scoreError, newCount: fresh.length,
+    newHigh: fresh.filter(x => x.fit === "High").length };
   await store.put("latest", result);
   return result;
 }
 
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(runScan(env)); },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil((async () => {
+      const r = await runScan(env), store = env.STORE.get(env.STORE.idFromName("main"));
+      if (r.newCount) await pushAll(store, { n: r.newCount, body: r.newCount + " new tender" + (r.newCount > 1 ? "s" : "") + " on the radar" + (r.newHigh ? " (" + r.newHigh + " high fit)" : "") });
+    })());
+  },
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const ok = (env.ALLOWED_ORIGIN || "").split(",").map(s => s.trim()).includes(origin);
-    const cors = { "Access-Control-Allow-Origin": ok ? origin : "null", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" };
+    const cors = { "Access-Control-Allow-Origin": ok ? origin : "null", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization", "Vary": "Origin" };
     const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
     if (request.method === "OPTIONS") return new Response(null, { status: ok ? 204 : 403, headers: cors });
     if (!ok) return json({ error: "origin not allowed" }, 403);
     if (request.method !== "POST") return json({ error: "use POST" }, 405);
-    if (!env.GEMINI_API_KEY) return json({ error: "missing GEMINI_API_KEY" }, 500);
     let body = {}; try { body = await request.json(); } catch (e) {}
+    const store = env.STORE.get(env.STORE.idFromName("main")), path = new URL(request.url).pathname;
+    if (path === "/vapid") return json({ key: (await vapidKeys(store)).pub });
+    if (path === "/note") return json((await store.get("note")) || {});
+    if (path === "/subscribe" || path === "/test-alert") {
+      if (!(await ownerOk(request))) return json({ error: "not allowed" }, 403);
+      if (path === "/subscribe") {
+        const sub = body.sub; if (!sub || !/^https:\/\//.test(sub.endpoint || "")) return json({ error: "no subscription" }, 400);
+        const subs = ((await store.get("subs")) || []).filter(x => x.endpoint !== sub.endpoint); subs.push({ endpoint: sub.endpoint, at: new Date().toISOString() });
+        await store.put("subs", subs.slice(-5)); return json({ ok: true, phones: subs.length });
+      }
+      return json(await pushAll(store, { n: 1, body: "Test alert: this is how new tenders will reach you" }));
+    }
+    if (!env.GEMINI_API_KEY) return json({ error: "missing GEMINI_API_KEY" }, 500);
+    if (Array.isArray(body.seen)) await store.put("seenIds", body.seen.slice(-3000));
     const seen = new Set(Array.isArray(body.seen) ? body.seen : []);
     let r = null;
     if (body.mode === "latest") r = await env.STORE.get(env.STORE.idFromName("main")).get("latest");

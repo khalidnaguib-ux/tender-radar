@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v17</title>
+<title>Tender Radar v18</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-title" content="Tender Radar">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="robots" content="noindex,nofollow">
@@ -152,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v17</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v18</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -181,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v17";
+var VER="Tender Radar v18";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
 // This app keeps its data in its own document "tr-data" inside the owner's private area. It never reads or writes any other document.
@@ -485,6 +486,7 @@ function moreSheet(){
  var u=firebase.auth().currentUser;
  openSheet("More",'<p class="sub">Signed in as '+esc(u&&u.email||"")+'</p>'+
  '<button class="btn" type="button" id="m-th">◐ Theme: '+(dark||"automatic")+'</button>'+
+ '<button class="btn" type="button" id="m-al">🔔 Alerts on this phone'+(alertsOn()?' · On':'')+'</button>'+
  '<button class="btn" type="button" id="m-br">✉ Email branding</button>'+
  '<button class="btn" type="button" id="m-bk">⬇ Download a backup file</button>'+
  '<button class="btn" type="button" id="m-out">Sign out</button>'+
@@ -493,9 +495,30 @@ function moreSheet(){
  $("m-bk").onclick=function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:"application/json"}));a.download="tender-radar-backup-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove()};
  $("m-out").onclick=function(){closeSheet();firebase.auth().signOut()};
  $("m-br").onclick=function(){brandSheet()};
+ $("m-al").onclick=function(){alertSheet()};
 }
+function standalone(){return window.navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)}
+function alertsOn(){return window.Notification&&Notification.permission==="granted"}
+function clearBadge(){try{if(navigator.clearAppBadge)navigator.clearAppBadge()}catch(e){}}
+function radarPost(path,body,auth){var go=function(t){var h={"Content-Type":"application/json"};if(t)h.Authorization="Bearer "+t;return fetch(RADAR_URL+path,{method:"POST",headers:h,body:JSON.stringify(body||{})}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||("error "+r.status));return d})})};return auth?token().then(go):go()}
+function alertSheet(){
+ if(!standalone()){openSheet("Alerts on this phone",'<p class="sub">iPhone only sends alerts and shows the red number for apps on the Home Screen.</p><ol style="line-height:1.7;padding-left:20px;margin:8px 0 14px"><li>In Safari, tap <b>Share</b> (the square with the arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open Tender Radar from its <b>new icon</b>, sign in, and come back here: ⋯ → 🔔 Alerts.</li></ol><p class="sub">If you already have the icon, delete it and add it again, so it gets the new version.</p>');return}
+ if(!("serviceWorker" in navigator)||!window.PushManager||!window.Notification){openSheet("Alerts on this phone",'<p class="sub">This phone doesn\'t support web alerts. iPhone needs iOS 16.4 or later.</p>');return}
+ openSheet("Alerts on this phone",'<p class="sub">After the 8:00 scan, if the robot finds new tenders, this phone plays the alert tone and the app icon shows a red number. The number clears when you open the Radar tab.</p>'+
+  (alertsOn()?'<p class="sub" style="color:#1e8e4e;font-weight:600">✓ Alerts are on for this phone</p>':'')+
+  '<button class="btn" type="button" id="al-on" style="background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700;text-align:center">'+(alertsOn()?'Turn on again':'Turn on alerts')+'</button>'+
+  '<button class="btn" type="button" id="al-test" style="text-align:center">Send a test alert</button><p class="sub" id="al-st"></p>'+
+  '<p class="sub">The tone is your iPhone\'s notification sound. To change it or allow sounds: Settings → Notifications → Tender Radar.</p>');
+ var st=function(t,bad){$("al-st").textContent=t;$("al-st").style.color=bad?"var(--bad)":""};
+ $("al-on").onclick=function(){st("Turning on…");Notification.requestPermission().then(function(p){if(p!=="granted")throw new Error("Alerts were not allowed. Settings → Notifications → Tender Radar → Allow.");return navigator.serviceWorker.ready})
+  .then(function(reg){return radarPost("/vapid").then(function(d){return reg.pushManager.getSubscription().then(function(old){return old?old.unsubscribe():0}).then(function(){var k=Uint8Array.from(atob(d.key.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((d.key.length+3)%4)),function(c){return c.charCodeAt(0)});return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k})})})})
+  .then(function(sub){return radarPost("/subscribe",{sub:sub.toJSON()},true)}).then(function(){st("✓ Alerts are on. Tap Send a test alert to hear it.")})
+  .catch(function(e){st(e.message||String(e),true)})};
+ $("al-test").onclick=function(){st("Sending… lock the phone or go to the Home Screen to see it.");radarPost("/test-alert",{},true).then(function(d){st(d.sent?"✓ Sent. It should arrive in a few seconds.":"Not sent"+(d.error?" ("+d.error+")":". Turn on alerts first."),!d.sent)}).catch(function(e){st(e.message,true)})};
+}
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){})}
 
-function show(v){view=v;document.querySelectorAll("nav button").forEach(function(b){b.setAttribute("aria-selected",b.dataset.v===v)});
+function show(v){view=v;if(v==="r")clearBadge();document.querySelectorAll("nav button").forEach(function(b){b.setAttribute("aria-selected",b.dataset.v===v)});
  document.querySelectorAll(".view").forEach(function(s){s.classList.toggle("on",s.id==="v-"+v)});
  $("add").classList.toggle("on",v==="t"||v==="l"||v==="d")}
 
