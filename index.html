@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v29</title>
+<title>Tender Radar v30</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v29</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v30</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v29";
+var VER="Tender Radar v30";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -273,7 +273,11 @@ document.addEventListener("click",function(e){var a=e.target.closest&&e.target.c
 
 /* ---------- letter for the founder: Interested / Not interested ---------- */
 var LETTER_PAGE="https://khalidnaguib-ux.github.io/uats/tenders/";
-function redaPill(id){var a=(S&&S.reda||{})[id];if(!a)return'';return a.v==="yes"?'<span class="pill" style="background:#d9f2e3;color:#145c33">Eng. Reda: interested</span>':'<span class="pill" style="background:#eceae4;color:#5f6673">Eng. Reda: not interested</span>'}
+function votesBox(id){var V=(S.votes||{})[id];if(!V)return'';var y=[],n=[];Object.keys(V).forEach(function(w){(V[w].v==="yes"?y:n).push(w)});
+ return'<div style="border:1px solid var(--line,#e3e3e3);border-radius:12px;padding:10px 12px;margin:0 0 12px"><b>Answers from the letter</b>'+(y.length?'<div style="color:#1e8e4e;margin-top:4px">✓ Interested ('+y.length+'): '+esc(y.join(", "))+'</div>':'')+(n.length?'<div class="meta" style="margin:4px 0 0">✗ Not interested ('+n.length+'): '+esc(n.join(", "))+'</div>':'')+(y.length&&n.length?'<div class="meta" style="margin:6px 0 0">Views differ: worth a short meeting to decide.</div>':'')+'</div>'}
+function redaPill(id){var V=(S&&S.votes||{})[id];if(!V)return'';var y=[],n=[];Object.keys(V).forEach(function(w){(V[w].v==="yes"?y:n).push(w)});
+ var nm=function(a){return a.length<=2?a.join(", "):a.length+" people"};
+ return (y.length?'<span class="pill" title="'+esc(y.join(", "))+'" style="background:#d9f2e3;color:#145c33">✓ Interested: '+esc(nm(y))+'</span>':'')+(n.length?'<span class="pill" title="'+esc(n.join(", "))+'" style="background:#eceae4;color:#5f6673">✗ Not: '+esc(nm(n))+'</span>':'')}
 function letterItems(){var seen={},out=[];
  S.tenders.filter(active).sort(sortT).forEach(function(t){out.push({id:t.id,title:t.title,client:t.client,deadline:t.deadline||"",fit:t.fit,link:t.link||"",notes:t.notes||"",kind:t.stage||""});seen[(t.link||t.title).toLowerCase()]=1});
  radar().items.forEach(function(x){var k=(x.link||x.title).toLowerCase();if(seen[k])return;seen[k]=1;out.push({id:x.id,title:x.title,client:x.client,deadline:x.deadline||"",fit:x.fit,link:x.link||"",why:x.why||"",kind:/^can/i.test(x.type||"")?"contract award notice (already awarded)":(x.type||"")})});
@@ -290,9 +294,11 @@ function letterBuild(items,to){
   $("lt-open").onclick=function(){window.open(url,"_blank")};$("lt-copy").onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(function(){toast("Link copied")},function(){prompt("Copy the link",url)})};
   if($("lt-share"))$("lt-share").onclick=function(){navigator.share({title:"Tenders for United ATS",url:url}).catch(function(){})}})
  .catch(function(e){openSheet("Letter for Eng. Reda",'<p class="sub" style="color:var(--bad)">Could not create the letter: '+esc(e.message||String(e))+'</p>')})}
-function syncLetters(){if(!S)return;api("/admin/tender-letters").then(function(d){var R=S.reda||{},ch=0;
- (d.letters||[]).slice().reverse().forEach(function(L){if(!L.answeredAt)return;Object.keys(L.answers||{}).forEach(function(k){var o=R[k];if(!o||o.at<L.answeredAt){R[k]={v:L.answers[k],at:L.answeredAt};ch++}});if(L.note&&(!S.redaNote||S.redaNote.at<L.answeredAt))S.redaNote={t:L.note,at:L.answeredAt}});
- if(ch){S.reda=R;save();render();toast("Eng. Reda answered on "+ch+" tender"+(ch>1?"s":""))}}).catch(function(){})}
+function letterReplies(L){return (L.replies&&L.replies.length)?L.replies:(L.answeredAt?[{who:"",at:L.answeredAt,answers:L.answers||{},note:L.note||""}]:[])}
+function syncLetters(){if(!S)return;api("/admin/tender-letters").then(function(d){var V={},last=S.votesAt||"",newest=last;
+ (d.letters||[]).forEach(function(L){letterReplies(L).forEach(function(r){if(r.at>newest)newest=r.at;var who=r.who||"Someone";Object.keys(r.answers||{}).forEach(function(k){V[k]=V[k]||{};var o=V[k][who];if(!o||o.at<r.at)V[k][who]={v:r.answers[k],at:r.at}})})});
+ var ch=JSON.stringify(V)!==JSON.stringify(S.votes||{});S.votes=V;delete S.reda;
+ if(ch){S.votesAt=newest;save();render();if(newest>last&&last)toast("New answers on your tender letter")}}).catch(function(){})}
 
 var SRC_LETTER="https://khalidnaguib-ux.github.io/uats/letter/";
 function ago(at){try{return new Date(at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}catch(e){return at}}
@@ -301,7 +307,7 @@ function lettersSheet(){
  api("/admin/tender-letters").then(function(d){var mine={};(S.letters||[]).forEach(function(x){mine[x.id]=x});
   var REPS=[];var h='<h4 style="margin:4px 0 6px">Tender letters · Interested / Not interested</h4>';
   var L=d.letters||[];if(!L.length)h+='<p class="sub">None yet. Create one from Tenders → ⇪ Export.</p>';
-  L.forEach(function(x){var m=mine[x.id]||{},url=m.url||(LETTER_PAGE+"?id="+x.id),reps=(x.replies||[]).slice().reverse();
+  L.forEach(function(x){var m=mine[x.id]||{},url=m.url||(LETTER_PAGE+"?id="+x.id),reps=letterReplies(x).slice().reverse();
    h+='<div style="border:1px solid var(--line,#e3e3e3);border-radius:12px;padding:10px 12px;margin:0 0 10px"><b>For '+esc(m.to||"(no name)")+'</b><div class="meta" style="margin:2px 0 6px">'+x.count+' tenders · created '+esc(ago(x.at))+' · <a href="'+esc(url)+'" target="_blank" rel="noopener">open ↗</a></div>';
    if(!reps.length)h+='<div class="meta" style="margin:0">No reply yet.</div>';
    reps.forEach(function(r){var yes=[],no=[];Object.keys(r.answers||{}).forEach(function(k){(r.answers[k]==="yes"?yes:no).push(x.titles[k]||k)});
@@ -558,7 +564,7 @@ function editTender(id){
  fld("Funding",inp("e-funding",t.funding))+fld("Source link",inp("e-link",t.link,"url","https://…"))+(t.link?'<p style="margin:-4px 0 12px"><a class="lnk" href="'+esc(t.link)+'" target="_blank" rel="noopener">Open the source ↗</a></p>':'')+
  fld("Notes",'<textarea id="e-notes">'+esc(t.notes)+'</textarea>')+
  (id?'<button class="btn" type="button" id="e-ck">☑ Checklist · '+p.d+' of '+p.n+' ready</button><button class="danger" type="button" id="e-del">Delete this tender</button>':'');
- openSheet(id?"Tender":"New tender",b,function(){
+ openSheet(id?"Tender":"New tender",(id?votesBox(id):"")+b,function(){
   var o={title:val("e-title"),client:val("e-client"),deadline:val("e-deadline"),fit:val("e-fit"),status:val("e-status"),stage:val("e-stage"),route:val("e-route"),next:val("e-next"),funding:val("e-funding"),link:val("e-link"),notes:val("e-notes")};
   if(!o.title){toast("Write the tender's name");return}
   if(o.link&&!/^https?:\/\//i.test(o.link))o.link="https://"+o.link;
