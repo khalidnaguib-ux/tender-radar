@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v27</title>
+<title>Tender Radar v28</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v27</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v28</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v27";
+var VER="Tender Radar v28";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -279,17 +279,46 @@ function letterItems(){var seen={},out=[];
  radar().items.forEach(function(x){var k=(x.link||x.title).toLowerCase();if(seen[k])return;seen[k]=1;out.push({id:x.id,title:x.title,client:x.client,deadline:x.deadline||"",fit:x.fit,link:x.link||"",why:x.why||"",kind:/^can/i.test(x.type||"")?"contract award notice (already awarded)":(x.type||"")})});
  return out}
 function letterMake(){var items=letterItems();if(!items.length){toast("Nothing to put in the letter");return}
- openSheet("Letter for Eng. Reda",'<p class="sub">Writing a short note for each of the '+items.length+' tenders in English and Arabic. This takes up to a minute…</p>');
- api("/admin/tender-letter",{tenders:items},90000).then(function(d){var url=LETTER_PAGE+"?id="+d.id;S.letters=(S.letters||[]).concat([{id:d.id,at:new Date().toISOString(),count:d.count}]).slice(-20);save();
+ openSheet("Letter: Interested / Not interested",'<p class="sub">'+items.length+' tenders from your Radar and Tenders. Who is it for? The letter greets them by this name, and their reply shows it in 📬 Letters.</p>'+fld("Name",inp("lt-to","Eng. Reda","text","Eng. Reda"))+'<button class="btn" type="button" id="lt-make" style="text-align:center;background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700">Create the letter</button>');
+ $("lt-make").onclick=function(){letterBuild(items,val("lt-to"))}}
+function letterBuild(items,to){
+ openSheet("Letter for "+(to||"Eng. Reda"),'<p class="sub">Writing a short note for each of the '+items.length+' tenders in English and Arabic. This takes up to a minute…</p>');
+ api("/admin/tender-letter",{tenders:items},90000).then(function(d){var url=LETTER_PAGE+"?id="+d.id+(to?"&to="+encodeURIComponent(to):"");S.letters=(S.letters||[]).concat([{id:d.id,at:new Date().toISOString(),count:d.count,to:to||"",url:url}]).slice(-30);save();
   openSheet("Letter for Eng. Reda",'<p class="sub">✓ Ready: '+d.count+' tenders. Open it and check it first, then send the link.</p><p style="word-break:break-all;font-size:14px"><a href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(url)+'</a></p>'+
    '<button class="btn" type="button" id="lt-open" style="text-align:center;background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700">Open the letter</button><button class="btn" type="button" id="lt-copy" style="text-align:center">Copy the link</button>'+(navigator.share?'<button class="btn" type="button" id="lt-share" style="text-align:center">Share… (WhatsApp, Mail)</button>':'')+
-   '<p class="sub">Add <b>&amp;lang=ar</b> at the end of the link to open it in Arabic. His choices appear on each tender as "Eng. Reda: interested / not interested".</p>');
+   '<p class="sub">Add <b>&amp;lang=ar</b> at the end of the link to open it in Arabic. Replies appear in ⋯ → 📬 Letters and replies, and on each tender.</p>');
   $("lt-open").onclick=function(){window.open(url,"_blank")};$("lt-copy").onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(function(){toast("Link copied")},function(){prompt("Copy the link",url)})};
   if($("lt-share"))$("lt-share").onclick=function(){navigator.share({title:"Tenders for United ATS",url:url}).catch(function(){})}})
  .catch(function(e){openSheet("Letter for Eng. Reda",'<p class="sub" style="color:var(--bad)">Could not create the letter: '+esc(e.message||String(e))+'</p>')})}
 function syncLetters(){if(!S)return;api("/admin/tender-letters").then(function(d){var R=S.reda||{},ch=0;
  (d.letters||[]).slice().reverse().forEach(function(L){if(!L.answeredAt)return;Object.keys(L.answers||{}).forEach(function(k){var o=R[k];if(!o||o.at<L.answeredAt){R[k]={v:L.answers[k],at:L.answeredAt};ch++}});if(L.note&&(!S.redaNote||S.redaNote.at<L.answeredAt))S.redaNote={t:L.note,at:L.answeredAt}});
  if(ch){S.reda=R;save();render();toast("Eng. Reda answered on "+ch+" tender"+(ch>1?"s":""))}}).catch(function(){})}
+
+var SRC_LETTER="https://khalidnaguib-ux.github.io/uats/letter/";
+function ago(at){try{return new Date(at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}catch(e){return at}}
+function lettersSheet(){
+ openSheet("📬 Letters and replies",'<p class="sub">Loading…</p>');
+ api("/admin/tender-letters").then(function(d){var mine={};(S.letters||[]).forEach(function(x){mine[x.id]=x});
+  var h='<h4 style="margin:4px 0 6px">Tender letters · Interested / Not interested</h4>';
+  var L=d.letters||[];if(!L.length)h+='<p class="sub">None yet. Create one from Tenders → ⇪ Export.</p>';
+  L.forEach(function(x){var m=mine[x.id]||{},url=m.url||(LETTER_PAGE+"?id="+x.id),reps=(x.replies||[]).slice().reverse();
+   h+='<div style="border:1px solid var(--line,#e3e3e3);border-radius:12px;padding:10px 12px;margin:0 0 10px"><b>For '+esc(m.to||"(no name)")+'</b><div class="meta" style="margin:2px 0 6px">'+x.count+' tenders · created '+esc(ago(x.at))+' · <a href="'+esc(url)+'" target="_blank" rel="noopener">open ↗</a></div>';
+   if(!reps.length)h+='<div class="meta" style="margin:0">No reply yet.</div>';
+   reps.forEach(function(r){var yes=[],no=[];Object.keys(r.answers||{}).forEach(function(k){(r.answers[k]==="yes"?yes:no).push(x.titles[k]||k)});
+    h+='<div style="border-top:1px solid var(--line,#e3e3e3);padding:8px 0 2px"><b>'+esc(r.who||"Someone (no name in the link)")+'</b> <span class="meta" style="margin:0">· '+esc(ago(r.at))+'</span>'+
+     (yes.length?'<div style="color:#1e8e4e;font-size:14px;margin-top:4px">✓ Interested ('+yes.length+'): '+esc(yes.join(" · "))+'</div>':'')+
+     (no.length?'<div class="meta" style="margin:4px 0 0">✗ Not interested ('+no.length+'): '+esc(no.join(" · "))+'</div>':'')+
+     (r.note?'<div style="font-size:14px;margin-top:4px"><i>Note:</i> '+esc(r.note)+'</div>':'')+'</div>'});
+   h+='</div>'});
+  var SR=Object.keys(S.srcReplies||{}).map(function(k){return S.srcReplies[k]}).sort(function(a,b){return a.at<b.at?1:-1});
+  h+='<h4 style="margin:18px 0 6px">Sources letter · Subscribed or not</h4><div class="meta" style="margin:0 0 6px"><a href="'+SRC_LETTER+'" target="_blank" rel="noopener">open ↗</a></div>';
+  if(!SR.length)h+='<p class="sub">No reply yet. Replies arrive when the app checks for new leads.</p>';
+  SR.forEach(function(r){var parts=String(r.summary||"").replace(/^Subscriptions:\s*/,"").split(" | Note: "),items=(parts[0]||"").split(/;\s*/).filter(Boolean),yes=items.filter(function(i){return/:\s*Yes$/i.test(i)}).map(function(i){return i.replace(/:\s*Yes$/i,"")});
+   h+='<div style="border-top:1px solid var(--line,#e3e3e3);padding:8px 0 2px"><b>'+esc(r.who||"Someone (no name in the link)")+'</b> <span class="meta" style="margin:0">· '+esc(ago(r.at))+'</span><div style="font-size:14px;margin-top:4px">'+(yes.length?'✓ Subscribed: '+esc(yes.join(" · ")):'Subscribed to none')+'</div>'+(parts[1]?'<div style="font-size:14px;margin-top:4px"><i>Note:</i> '+esc(parts[1])+'</div>':'')+'</div>'});
+  h+='<div style="border:1px dashed var(--line,#ccc);border-radius:12px;padding:10px 12px;margin-top:12px"><b>Send the sources letter to someone new</b>'+fld("Their name",inp("sl-to","","text","e.g. Eng. Reda"))+'<button class="btn" type="button" id="sl-copy" style="text-align:center">Copy their personal link</button></div>';
+  openSheet("📬 Letters and replies",h);
+  $("sl-copy").onclick=function(){var n=val("sl-to"),u=SRC_LETTER+(n?"?to="+encodeURIComponent(n):"");(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){toast("Link copied")},function(){prompt("Copy the link",u)})};
+ }).catch(function(e){openSheet("📬 Letters and replies",'<p class="sub" style="color:var(--bad)">Could not load: '+esc(e.message||String(e))+'</p>')})}
 
 /* ---------- render ---------- */
 function sortT(a,b){var x=dleft(a.deadline),y=dleft(b.deadline);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return x-y}
@@ -400,7 +429,7 @@ function api(path,body,ms){var ac=window.AbortController?new AbortController():n
 function syncLeads(manual){
  if(SYNCING||!S)return;SYNCING=true;if(view==="d")rD();
  api("/admin/leads").then(function(d){var C=crm(),added=0;
-  (d.leads||[]).forEach(function(r){if(/^letter-answers/.test(r.id||"")){C.leads=C.leads.filter(function(y){return y.rid!==r.id});var A=S.answers||{};if(!A.at||r.last>A.at){S.answers={at:r.last,summary:r.summary||"",lang:r.language||""};if(A.at||manual)toast("New answers on the tender sources");else toast("Answers on the tender sources arrived")}return}if(C.gone&&C.gone[r.id]&&!(r.last>C.gone[r.id]))return;var x=C.leads.filter(function(y){return y.rid===r.id})[0],em=/@/.test(r.contact||"")?r.contact:"",ph=!em&&/^\+?[\d\s()-]{7,}$/.test(r.contact||"")?r.contact:"";
+  (d.leads||[]).forEach(function(r){if(/^letter-answers/.test(r.id||"")){C.leads=C.leads.filter(function(y){return y.rid!==r.id});S.srcReplies=S.srcReplies||{};var w=((r.name||"").match(/\(([^)]+)\)\s*$/)||[])[1]||"";if(!S.srcReplies[r.id]||S.srcReplies[r.id].at<r.last)S.srcReplies[r.id]={who:w,at:r.last,summary:r.summary||""};var A=S.answers||{};if(!A.at||r.last>A.at){S.answers={at:r.last,summary:r.summary||"",lang:r.language||""};if(A.at||manual)toast("New answers on the tender sources");else toast("Answers on the tender sources arrived")}return}if(C.gone&&C.gone[r.id]&&!(r.last>C.gone[r.id]))return;var x=C.leads.filter(function(y){return y.rid===r.id})[0],em=/@/.test(r.contact||"")?r.contact:"",ph=!em&&/^\+?[\d\s()-]{7,}$/.test(r.contact||"")?r.contact:"";
    if(!x){C.leads.push({id:uid(),rid:r.id,name:r.name||"",organisation:r.organisation||"",email:em,phone:ph,country:r.country||"",language:r.language||"",source:"Website assistant",interests:r.interests||[],summary:r.summary||r.interest||"",chat:r.chat||[],stage:"New",next:"Reply to the enquiry",nextDate:plus(1),notes:[{at:r.first||new Date().toISOString(),t:"Lead came in from the website assistant"}],first:r.first,last:r.last});added++}
    else{var seenL=x.last;x.interests=Array.from(new Set((x.interests||[]).concat(r.interests||[])));x.chat=r.chat||x.chat;if(r.summary)x.summary=r.summary;
     if(r.last&&seenL&&r.last>seenL){x.notes=(x.notes||[]).concat([{at:r.last,t:"Came back to the website assistant"}]);if(lopen(x)){x.next="Follow up on the new questions";x.nextDate=plus(0)}}x.last=r.last}});
@@ -552,6 +581,7 @@ function moreSheet(){
  var u=firebase.auth().currentUser;
  openSheet("More",'<p class="sub">Signed in as '+esc(u&&u.email||"")+'</p>'+
  '<button class="btn" type="button" id="m-th">◐ Theme: '+(dark||"automatic")+'</button>'+
+ '<button class="btn" type="button" id="m-lt">📬 Letters and replies</button>'+
  '<button class="btn" type="button" id="m-al">🔔 Alerts on this phone'+(alertsOn()?' · On':'')+'</button>'+
  '<button class="btn" type="button" id="m-br">✉ Email branding</button>'+
  '<button class="btn" type="button" id="m-bk">⬇ Download a backup file</button>'+
@@ -562,6 +592,7 @@ function moreSheet(){
  $("m-out").onclick=function(){closeSheet();firebase.auth().signOut()};
  $("m-br").onclick=function(){brandSheet()};
  $("m-al").onclick=function(){alertSheet()};
+ $("m-lt").onclick=function(){lettersSheet()};
 }
 function standalone(){return window.navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)}
 function alertsOn(){return window.Notification&&Notification.permission==="granted"}
