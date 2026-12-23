@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v23</title>
+<title>Tender Radar v24</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v23</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v24</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v23";
+var VER="Tender Radar v24";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -254,7 +254,7 @@ function sourceSheet(name){
  if(!SRC_LIST){openSheet(name,'<p class="sub">Tap <b>Scan now</b> once, then tap the source name again.</p>');return}
  var A=SRC_LIST.filter(function(x){return x.s===name||(name==="UNDP"&&/^UNDP/.test(x.s))}),L=A.filter(function(x){return x.st!=="other"});
  var grp=[["match","On your Radar","Matched the company profile."],["no","Checked by AI, not a match","Aviation-related, but the AI judged it outside United ATS's services."],["unscored","Aviation, not scored yet","Will be scored on the next scan."]];
- var h='<p class="sub"><b>'+L.length+' aviation notices</b> out of the '+A.length+' open notices '+esc(name)+' had in the last scan.</p>'+(L.length?'':'<p class="sub">None of them was about aviation.</p>');
+ var h='<p class="sub"><b>'+L.length+' aviation notice'+(L.length===1?'':'s')+'</b> out of the '+A.length+' open notices '+esc(name)+' had in the last scan.</p>'+(L.length?'':'<p class="sub">None of them was about aviation.</p>');
  grp.forEach(function(g){var it=L.filter(function(x){return x.st===g[0]});if(!it.length)return;
   h+='<h4 style="margin:16px 0 2px">'+g[1]+' · '+it.length+'</h4><p class="sub" style="margin:0 0 6px">'+g[2]+'</p>';
   h+=it.slice(0,80).map(function(x){return'<div style="padding:9px 0;border-top:1px solid var(--line,#e3e3e3)"><div style="font-weight:600;line-height:1.35">'+esc(x.t)+'</div><div class="meta" style="margin:2px 0 0">'+esc([x.c,x.d?("closes "+x.d):""].filter(Boolean).join(" · "))+'</div>'+(x.why?'<div class="meta" style="margin:2px 0 0"><i>'+esc(x.why)+'</i></div>':'')+(x.l?'<a href="'+esc(x.l)+'" target="_blank" rel="noopener" class="meta" style="color:#c98a1b;font-weight:600">Open ↗</a>':'')+'</div>'}).join('');
