@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v21</title>
+<title>Tender Radar v22</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v21</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v22</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,9 +182,11 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v21";
+var VER="Tender Radar v22";
 var OWNER="gangahoria@gmail.com";
-var CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
+var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
+// The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
+var OLD_CFG={apiKey:"AIzaSyAA20n260QzH2hEeZVgTxBKkQfSmMNsDy0",authDomain:"lmd-gemini.firebaseapp.com",projectId:"lmd-gemini",storageBucket:"lmd-gemini.firebasestorage.app",messagingSenderId:"536607343114",appId:"1:536607343114:web:ecbdabe7b95e2b6f24d5f3"};
 // This app keeps its data in its own document "tr-data" inside the owner's private area. It never reads or writes any other document.
 var DOC="tr-data";
 var LEADS_URL="https://uats.gangahoria.workers.dev";
@@ -220,9 +222,29 @@ function start(user){
  setSync("Loading…",true);
  REF.onSnapshot(function(q){
   if(q.metadata&&q.metadata.hasPendingWrites)return;
-  if(!q.exists){S=seed();save();render();return}
+  if(!q.exists){migrateSheet();return}
   try{var d=JSON.parse((q.data()||{}).j||"{}");if(d&&d.tenders){S=d;if(!S.library)S.library=[];render();setSync("Saved",true);if(!AUTO){AUTO=true;var L=radar().last;setTimeout(function(){scan(true)},1200);setTimeout(function(){syncLeads(false)},1800)}}}catch(e){toast("Could not read the data")}
  },function(e){setSync("No access",false);toast("No access to the data: "+(e&&e.code||"error"))});
+}
+
+/* ---------- one-time move from the old project ---------- */
+function migrateSheet(){
+ $("gate").style.display="none";$("app").hidden=false;setSync("New home, empty",true);
+ openSheet("Bring your data over",'<p class="sub">Tender Radar has moved to its own private project. Your tenders, leads, library, checklist and answers are still in the old one.</p><p class="sub">Tap the button and choose <b>gangahoria@gmail.com</b> once more. This one last sign-in may still show the old name. Everything is then copied here.</p>'+
+  '<button class="btn" type="button" id="mg-go" style="background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700;text-align:center">Bring my data over</button><p class="sub" id="mg-st"></p>'+
+  '<button class="btn" type="button" id="mg-new" style="text-align:center">Start empty instead</button>');
+ var st=function(t,bad){$("mg-st").textContent=t;$("mg-st").style.color=bad?"var(--bad)":""};
+ $("mg-new").onclick=function(){if(!confirm("Start with an empty Tender Radar? Your old data stays in the old project."))return;S=seed();save();render();closeSheet()};
+ $("mg-go").onclick=function(){
+  st("Opening sign-in…");var oa;try{oa=firebase.app("old")}catch(e){oa=firebase.initializeApp(OLD_CFG,"old")}
+  var p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account",login_hint:OWNER});
+  oa.auth().signInWithPopup(p).then(function(r){
+   if(String(r.user.email||"").toLowerCase()!==OWNER)throw new Error("Please choose gangahoria@gmail.com");
+   st("Copying…");return oa.firestore().collection("data/users/"+r.user.uid).doc(DOC).get()})
+  .then(function(d){if(!d.exists)throw new Error("No Tender Radar data found in the old project");var j=(d.data()||{}).j;JSON.parse(j);
+   return REF.set({j:j,t:Date.now(),from:"lmd-gemini"})})
+  .then(function(){st("✓ All your data is here now.");oa.auth().signOut();setTimeout(closeSheet,1200);toast("Data moved to the new project")})
+  .catch(function(e){st((e&&e.code==="auth/popup-blocked")?"The pop-up was blocked. Allow pop-ups for this site and tap again.":(e&&e.message||String(e)),true)})};
 }
 
 /* ---------- render ---------- */

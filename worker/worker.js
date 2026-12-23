@@ -220,7 +220,7 @@ async function score(items, env) {
 }
 
 // ---- Phone alerts (Web Push). Keys are made once and kept in the store; nothing secret lives in the code. ----
-const FB_PROJECT = "lmd-gemini", OWNER = "gangahoria@gmail.com";
+const FB_PROJECT = "tender-radar-30df4", OWNER = "gangahoria@gmail.com";
 const b64u = s => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(String(s).length / 4) * 4, "=")), c => c.charCodeAt(0));
 const toB64u = buf => { let t = ""; new Uint8Array(buf).forEach(b => t += String.fromCharCode(b)); return btoa(t).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 let JWKS = null, JWKS_AT = 0;
