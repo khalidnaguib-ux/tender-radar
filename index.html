@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v30</title>
+<title>Tender Radar v31</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v30</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v31</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v30";
+var VER="Tender Radar v31";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -223,6 +223,7 @@ function start(user){
  REF.onSnapshot(function(q){
   if(q.metadata&&q.metadata.hasPendingWrites)return;
   if(!q.exists){migrateSheet();return}
+  setTimeout(function(){var n=mergeDuplicateTenders();if(n){save();render();toast("Merged "+n+" duplicate tender"+(n>1?"s":""))}},400);
   try{var d=JSON.parse((q.data()||{}).j||"{}");if(d&&d.tenders){S=d;if(!S.library)S.library=[];render();setSync("Saved",true);if(!AUTO){AUTO=true;var L=radar().last;setTimeout(function(){scan(true)},1200);setTimeout(function(){syncLeads(false)},1800);setTimeout(syncLetters,2600)}}}catch(e){toast("Could not read the data")}
  },function(e){setSync("No access",false);toast("No access to the data: "+(e&&e.code||"error"))});
 }
@@ -280,7 +281,7 @@ function redaPill(id){var V=(S&&S.votes||{})[id];if(!V)return'';var y=[],n=[];Ob
  return (y.length?'<span class="pill" title="'+esc(y.join(", "))+'" style="background:#d9f2e3;color:#145c33">✓ Interested: '+esc(nm(y))+'</span>':'')+(n.length?'<span class="pill" title="'+esc(n.join(", "))+'" style="background:#eceae4;color:#5f6673">✗ Not: '+esc(nm(n))+'</span>':'')}
 function letterItems(){var seen={},out=[];
  S.tenders.filter(active).sort(sortT).forEach(function(t){out.push({id:t.id,title:t.title,client:t.client,deadline:t.deadline||"",fit:t.fit,link:t.link||"",notes:t.notes||"",kind:t.stage||""});seen[(t.link||t.title).toLowerCase()]=1});
- radar().items.forEach(function(x){var k=(x.link||x.title).toLowerCase();if(seen[k])return;seen[k]=1;out.push({id:x.id,title:x.title,client:x.client,deadline:x.deadline||"",fit:x.fit,link:x.link||"",why:x.why||"",kind:/^can/i.test(x.type||"")?"contract award notice (already awarded)":(x.type||"")})});
+ radar().items.forEach(function(x){var k=(x.link||x.title).toLowerCase();if(seen[k]||out.some(function(o){return sameTender(x,o)}))return;seen[k]=1;out.push({id:x.id,title:x.title,client:x.client,deadline:x.deadline||"",fit:x.fit,link:x.link||"",why:x.why||"",kind:/^can/i.test(x.type||"")?"contract award notice (already awarded)":(x.type||"")})});
  return out}
 function letterMake(){var items=letterItems();if(!items.length){toast("Nothing to put in the letter");return}
  openSheet("Letter: Interested / Not interested",'<p class="sub">'+items.length+' tenders from your Radar and Tenders. Who is it for? The letter greets them by this name, and their reply shows it in 📬 Letters.</p>'+fld("Name",inp("lt-to","Eng. Reda","text","Eng. Reda"))+'<button class="btn" type="button" id="lt-make" style="text-align:center;background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700">Create the letter</button>');
@@ -330,6 +331,20 @@ function lettersSheet(){
   document.querySelectorAll("#shb .rep").forEach(function(el){el.onclick=function(){var R=REPS[+el.getAttribute("data-i")];openSheet(R[0],R[1]+'<button class="btn" type="button" id="rep-back" style="text-align:center;margin-top:14px">‹ Back to all letters</button>');$("rep-back").onclick=lettersSheet}});
   $("sl-copy").onclick=function(){var n=val("sl-to"),u=SRC_LETTER+(n?"?to="+encodeURIComponent(n):"");(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){toast("Link copied")},function(){prompt("Copy the link",u)})};
  }).catch(function(e){openSheet("📬 Letters and replies",'<p class="sub" style="color:var(--bad)">Could not load: '+esc(e.message||String(e))+'</p>')})}
+
+/* ---------- duplicates: same client, similar title ---------- */
+var STOPW={};"the and for of to in on with a an by from at des de la le du et les services service supply provision consultancy consulting consultant procurement design development system systems airport airports international project tender notice works plan request proposal expression interest invitation bid national".split(" ").forEach(function(w){STOPW[w]=1});
+function toks(t){var o={};String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]+/g," ").split(" ").forEach(function(w){if(w.length>2&&!STOPW[w])o[w]=1});return o}
+function sameTender(a,b){if(a.link&&a.link===b.link)return true;var ta=toks(a.title),tb=toks(b.title),ca=toks(a.client),cb=toks(b.client),i=0,ci=0,u={};
+ Object.keys(ta).forEach(function(w){u[w]=1;if(tb[w])i++});Object.keys(tb).forEach(function(w){u[w]=1});Object.keys(ca).forEach(function(w){if(cb[w])ci++});
+ var j=i/Math.max(1,Object.keys(u).length);var dd=a.deadline&&b.deadline?Math.abs(new Date(a.deadline)-new Date(b.deadline))/864e5:0;if(dd>3)return false;return ci>0&&(j>=0.3||(i>=3&&j>=0.2)||(ci>=2&&i>=2&&j>=0.2))}
+function tenderWeight(t){var c=(t.checklist||t.reqs||[]).filter(function(r){return r&&(r.done||r.ok)}).length;return c*10+(t.notes?String(t.notes).length/100:0)+(t.status&&t.status!=="Not started"?5:0)+(t.deadline?1:0)}
+function mergeDuplicateTenders(){if(!S||!S.tenders)return 0;var keep=[],gone=0;
+ S.tenders.slice().sort(function(a,b){return tenderWeight(b)-tenderWeight(a)}).forEach(function(t){var d=keep.filter(function(k){return sameTender(t,k)})[0];
+  if(!d){keep.push(t);return}gone++;if(!d.deadline&&t.deadline)d.deadline=t.deadline;if(!d.link&&t.link)d.link=t.link;
+  if(t.notes&&String(d.notes||"").indexOf(t.notes)<0)d.notes=(d.notes?d.notes+"\n\n":"")+"(merged from a duplicate) "+t.notes;
+  if(S.votes&&S.votes[t.id]){S.votes[d.id]=S.votes[d.id]||{};Object.keys(S.votes[t.id]).forEach(function(w){if(!S.votes[d.id][w])S.votes[d.id][w]=S.votes[t.id][w]})}});
+ if(gone){var ids={};keep.forEach(function(k){ids[k.id]=1});S.tenders=S.tenders.filter(function(t){return ids[t.id]})}return gone}
 
 /* ---------- render ---------- */
 function sortT(a,b){var x=dleft(a.deadline),y=dleft(b.deadline);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return x-y}
@@ -397,7 +412,8 @@ function rR(){
  '<p class="src">'+(R.last?'Last scan: '+new Date(R.last).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+'<br>':'Not scanned yet<br>')+
  (R.sources||[]).map(function(x){return'<a href="#" class="srcl" data-s="'+esc(x.name)+'" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor"><b>'+esc(x.name)+'</b> '+(x.ok?'✓ '+x.found+' open':'✗ '+(/429|busy/i.test(x.error||"")?'busy this morning':esc(String(x.error||"error").replace(/<[^>]+>/g," ").slice(0,60)))+(x.kept?', kept '+x.kept+' from before':''))+'</a>'}).join(' · ')+(R.note?'<br>'+esc(R.note):'')+'</p>';
  var nN=list.filter(function(x){return R.newAt&&x.found===R.newAt}).length;if(nN)h+='<p class="src" style="color:var(--bad);font-weight:600">'+nN+' NEW from the scan of '+new Date(R.newAt).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+'</p>';
- list.sort(function(a,b){return (b.found===R.newAt)-(a.found===R.newAt)});
+ list=list.filter(function(x,i){return !S.tenders.some(function(t){return sameTender(x,t)})&&!list.slice(0,i).some(function(y){return sameTender(x,y)})});
+ list.sort(function(a,b){return String(b.found||"").localeCompare(String(a.found||""))||(b.found===R.newAt)-(a.found===R.newAt)});
  h+=list.length?list.map(function(x){var n=dleft(x.deadline),isN=R.newAt&&x.found===R.newAt;return'<div class="card'+(isN?' isnew':'')+'"><div class="row"><div class="main"><div class="ttl">'+esc(x.title)+'</div>'+(x.original&&x.original!==x.title?'<div class="meta" style="font-style:italic">'+esc(x.original)+'</div>':'')+'<div class="meta">'+esc(x.client)+(x.deadline?' · '+fd(x.deadline):' · deadline not given')+'</div><div class="pills">'+redaPill(x.id)+(isN?'<span class="pill newb">NEW</span>':'')+'<span class="pill p-'+esc(x.fit)+'">'+esc(x.fit)+(x.fit=="Unscored"?'':' fit')+'</span><span class="pill">'+esc(x.source)+'</span>'+(x.type?'<span class="pill">'+esc(x.type)+'</span>':'')+'</div></div>'+(n!=null?'<div class="days '+(n<=7?"red":n<=21?"amb":"")+'"><b>'+n+'</b><span>days left</span></div>':'')+'</div>'+
   (x.why?'<div class="why"><i style="color:var(--mu);font-style:normal">Why:</i> '+esc(x.why)+'</div>':'')+
   '<div class="acts"><button type="button" class="yes" data-ra="'+esc(x.id)+'">Add</button>'+(x.link?'<a href="'+esc(x.link)+'" target="_blank" rel="noopener">Open ↗</a>':'')+'<button type="button" data-rd="'+esc(x.id)+'">Dismiss</button></div></div>'}).join(''):'<div class="empty">'+(R.last?"No new matches. The radar will look again tomorrow.":"Tap Scan now to look for tenders.")+'</div>';
@@ -425,7 +441,7 @@ function scan(auto){
   SCANNING=false;render();save();if(!auto||added)toast(added?added+" new match"+(added>1?"es":"")+" found":"No new matches")})
  .catch(function(e){SCANNING=false;rR();if(!auto)toast("Radar: "+(e&&e.message||"no connection"))});
 }
-function radarAdd(id){var R=radar(),x=R.items.filter(function(y){return y.id===id})[0];if(!x)return;
+function radarAdd(id){var R0=radar(),x0=R0.items.filter(function(y){return y.id===id})[0];if(x0){var ex=S.tenders.filter(function(t){return sameTender(x0,t)})[0];if(ex){if(!ex.deadline&&x0.deadline)ex.deadline=x0.deadline;if(!ex.link&&x0.link)ex.link=x0.link;if(R0.seen.indexOf(id)<0)R0.seen.push(id);save();render();toast("Already in Tenders: updated it instead of adding a copy");return}}var R=radar(),x=R.items.filter(function(y){return y.id===id})[0];if(!x)return;
  S.tenders.push({id:uid(),title:x.title,client:x.client,deadline:x.deadline||"",fit:FIT.indexOf(x.fit)>=0?x.fit:"Medium",status:"Not started",stage:/interest|prequal/i.test(x.type||"")?"Registration":"Open bid",route:"",next:"Read the notice and decide: bid, partner or skip",funding:x.funding||"",link:x.link||"",notes:(x.type?x.type+". ":"")+(x.why?"Radar: "+x.why:""),checklist:ck(["Read the full notice and documents","Decide: bid alone, with a partner, or skip","Company profile","Registration and legal documents","Similar past projects with references","Team CVs","Certificates","Technical proposal","Financial proposal (set by the team)"])});
  R.items=R.items.filter(function(y){return y.id!==id});R.seen.push(id);render();save();toast("Added to Tenders")}
 function radarDis(id){var R=radar();R.items=R.items.filter(function(y){return y.id!==id});R.seen.push(id);if(R.seen.length>3000)R.seen=R.seen.slice(-3000);render();save()}

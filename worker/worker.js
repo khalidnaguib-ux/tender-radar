@@ -272,6 +272,24 @@ export class RadarStore extends DurableObject {
 }
 
 // One scan: read the sources, score only notices not scored before (scores are kept), save the result.
+// Same tender published more than once (e.g. a World Bank notice and its re-issue): same client, similar title.
+const STOP = new Set("the and for of to in on with a an by from at des de la le du et les services service supply provision consultancy consulting consultant procurement design development system systems airport airports international project tender notice works plan request proposal expression interest invitation bid national".split(" "));
+const toks = t => new Set(String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").split(" ").filter(w => w.length > 2 && !STOP.has(w)));
+function sameTender(a, b) {
+  if (a.link && a.link === b.link) return true;
+  const ta = toks(a.title), tb = toks(b.title), ca = toks(a.client), cb = toks(b.client);
+  let i = 0; ta.forEach(w => { if (tb.has(w)) i++; });
+  let ci = 0; ca.forEach(w => { if (cb.has(w)) ci++; });
+  const j = i / Math.max(1, new Set([...ta, ...tb]).size);
+  if (a.deadline && b.deadline && Math.abs(new Date(a.deadline) - new Date(b.deadline)) / 864e5 > 3) return false;   // different closing dates: different tenders
+  return (ci > 0 || (a.country && a.country === b.country)) && (j >= 0.3 || (i >= 3 && j >= 0.2) || (ci >= 2 && i >= 2 && j >= 0.2));
+}
+function dedupe(list) {           // keeps the first of each group (the list is already best-first)
+  const out = [];
+  for (const x of list) { const d = out.find(y => sameTender(x, y)); if (d) { d.dups = (d.dups || 0) + 1; if (!d.deadline && x.deadline) d.deadline = x.deadline; } else out.push({ ...x }); }
+  return out;
+}
+
 async function runScan(env) {
   const store = env.STORE.get(env.STORE.idFromName("main"));
   const sources = [];
@@ -295,7 +313,8 @@ async function runScan(env) {
   const order = { High: 0, Medium: 1, Low: 2 };
   const items = avia.map(x => { const c = keep[x.id] || {}; return { ...x, original: x.title, title: c.en || x.title, fit: c.fit || (scoreError ? "Unscored" : "None"), why: c.why || "" }; })
     .filter(x => x.fit !== "None").map(({ text, project, ...x }) => x)
-    .sort((a, b) => (order[a.fit] ?? 3) - (order[b.fit] ?? 3) || String(a.deadline || "9").localeCompare(String(b.deadline || "9")));
+    .sort((a, b) => (order[a.fit] ?? 3) - (order[b.fit] ?? 3) || String(b.deadline || "").localeCompare(String(a.deadline || "")));
+  const itemsD = dedupe(items); items.length = 0; items.push(...itemsD);
   const prev = (await store.get("latest")) || { items: [] }, had = new Set((prev.items || []).map(x => x.id)), seen = new Set((await store.get("seenIds")) || []);
   const fresh = items.filter(x => !had.has(x.id) && !seen.has(x.id));
   // Every notice each source returned, with what happened to it, so the app can show the ones that didn't match.
