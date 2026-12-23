@@ -298,7 +298,11 @@ async function runScan(env) {
     .sort((a, b) => (order[a.fit] ?? 3) - (order[b.fit] ?? 3) || String(a.deadline || "9").localeCompare(String(b.deadline || "9")));
   const prev = (await store.get("latest")) || { items: [] }, had = new Set((prev.items || []).map(x => x.id)), seen = new Set((await store.get("seenIds")) || []);
   const fresh = items.filter(x => !had.has(x.id) && !seen.has(x.id));
-  const result = { at: new Date().toISOString(), sources, checked: todo.length, total: avia.length, items, scoreError, newCount: fresh.length,
+  // Every notice each source returned, with what happened to it, so the app can show the ones that didn't match.
+  const aviaIds = new Set(avia.map(x => x.id));
+  const list = all.map(x => { const c = keep[x.id] || {}, st = !aviaIds.has(x.id) ? "other" : c.fit && c.fit !== "None" ? "match" : c.fit === "None" ? "no" : "unscored";
+    return { id: x.id, s: x.source, t: (c.en || x.title || "").slice(0, 200), c: (x.client || "").slice(0, 90), d: x.deadline || "", l: x.link || "", st, fit: c.fit || "", why: (c.why || "").slice(0, 160) }; });
+  const result = { at: new Date().toISOString(), sources, checked: todo.length, total: avia.length, items, list, scoreError, newCount: fresh.length,
     newHigh: fresh.filter(x => x.fit === "High").length };
   await store.put("latest", result);
   return result;

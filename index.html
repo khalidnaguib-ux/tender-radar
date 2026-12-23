@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v22</title>
+<title>Tender Radar v23</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v22</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v23</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v22";
+var VER="Tender Radar v23";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -245,6 +245,21 @@ function migrateSheet(){
    return REF.set({j:j,t:Date.now(),from:"lmd-gemini"})})
   .then(function(){st("✓ All your data is here now.");oa.auth().signOut();setTimeout(closeSheet,1200);toast("Data moved to the new project")})
   .catch(function(e){st((e&&e.code==="auth/popup-blocked")?"The pop-up was blocked. Allow pop-ups for this site and tap again.":(e&&e.message||String(e)),true)})};
+}
+
+/* ---------- every notice from one source ---------- */
+var SRC_LIST=null;
+document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest(".srcl");if(!a)return;e.preventDefault();sourceSheet(a.getAttribute("data-s"))});
+function sourceSheet(name){
+ if(!SRC_LIST){openSheet(name,'<p class="sub">Tap <b>Scan now</b> once, then tap the source name again.</p>');return}
+ var A=SRC_LIST.filter(function(x){return x.s===name||(name==="UNDP"&&/^UNDP/.test(x.s))}),L=A.filter(function(x){return x.st!=="other"});
+ var grp=[["match","On your Radar","Matched the company profile."],["no","Checked by AI, not a match","Aviation-related, but the AI judged it outside United ATS's services."],["unscored","Aviation, not scored yet","Will be scored on the next scan."]];
+ var h='<p class="sub"><b>'+L.length+' aviation notices</b> out of the '+A.length+' open notices '+esc(name)+' had in the last scan.</p>'+(L.length?'':'<p class="sub">None of them was about aviation.</p>');
+ grp.forEach(function(g){var it=L.filter(function(x){return x.st===g[0]});if(!it.length)return;
+  h+='<h4 style="margin:16px 0 2px">'+g[1]+' · '+it.length+'</h4><p class="sub" style="margin:0 0 6px">'+g[2]+'</p>';
+  h+=it.slice(0,80).map(function(x){return'<div style="padding:9px 0;border-top:1px solid var(--line,#e3e3e3)"><div style="font-weight:600;line-height:1.35">'+esc(x.t)+'</div><div class="meta" style="margin:2px 0 0">'+esc([x.c,x.d?("closes "+x.d):""].filter(Boolean).join(" · "))+'</div>'+(x.why?'<div class="meta" style="margin:2px 0 0"><i>'+esc(x.why)+'</i></div>':'')+(x.l?'<a href="'+esc(x.l)+'" target="_blank" rel="noopener" class="meta" style="color:#c98a1b;font-weight:600">Open ↗</a>':'')+'</div>'}).join('');
+});
+ openSheet(name+" · aviation notices",h);
 }
 
 /* ---------- render ---------- */
@@ -311,7 +326,7 @@ function rR(){
  '<div class="tip" id="rtip">The radar robot reads free public sources (World Bank, the EU TED portal and UNDP; UNGM blocks robots, so it has an Open link to check by hand) every day at 8:00 Cairo time, keeps aviation notices that are still open, and asks Gemini to score each one against the company\'s services. Opening the app shows its latest finds; tap Scan now for a fresh look. Nothing goes into Tenders until you tap Add.</div>'+
  '<button class="scan" id="scan" type="button"'+(SCANNING?' disabled':'')+'>'+(SCANNING?'Scanning… (up to a minute)':'⟳ Scan now')+'</button>'+
  '<p class="src">'+(R.last?'Last scan: '+new Date(R.last).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+'<br>':'Not scanned yet<br>')+
- (R.sources||[]).map(function(x){return'<b>'+esc(x.name)+'</b> '+(x.ok?'✓ '+x.found+' open':'✗ '+(/429|busy/i.test(x.error||"")?'busy this morning':esc(String(x.error||"error").replace(/<[^>]+>/g," ").slice(0,60)))+(x.kept?', kept '+x.kept+' from before':''))}).join(' · ')+(R.note?'<br>'+esc(R.note):'')+'</p>';
+ (R.sources||[]).map(function(x){return'<a href="#" class="srcl" data-s="'+esc(x.name)+'" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor"><b>'+esc(x.name)+'</b> '+(x.ok?'✓ '+x.found+' open':'✗ '+(/429|busy/i.test(x.error||"")?'busy this morning':esc(String(x.error||"error").replace(/<[^>]+>/g," ").slice(0,60)))+(x.kept?', kept '+x.kept+' from before':''))+'</a>'}).join(' · ')+(R.note?'<br>'+esc(R.note):'')+'</p>';
  var nN=list.filter(function(x){return R.newAt&&x.found===R.newAt}).length;if(nN)h+='<p class="src" style="color:var(--bad);font-weight:600">'+nN+' NEW from the scan of '+new Date(R.newAt).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+'</p>';
  list.sort(function(a,b){return (b.found===R.newAt)-(a.found===R.newAt)});
  h+=list.length?list.map(function(x){var n=dleft(x.deadline),isN=R.newAt&&x.found===R.newAt;return'<div class="card'+(isN?' isnew':'')+'"><div class="row"><div class="main"><div class="ttl">'+esc(x.title)+'</div>'+(x.original&&x.original!==x.title?'<div class="meta" style="font-style:italic">'+esc(x.original)+'</div>':'')+'<div class="meta">'+esc(x.client)+(x.deadline?' · '+fd(x.deadline):' · deadline not given')+'</div><div class="pills">'+(isN?'<span class="pill newb">NEW</span>':'')+'<span class="pill p-'+esc(x.fit)+'">'+esc(x.fit)+(x.fit=="Unscored"?'':' fit')+'</span><span class="pill">'+esc(x.source)+'</span>'+(x.type?'<span class="pill">'+esc(x.type)+'</span>':'')+'</div></div>'+(n!=null?'<div class="days '+(n<=7?"red":n<=21?"amb":"")+'"><b>'+n+'</b><span>days left</span></div>':'')+'</div>'+
@@ -337,7 +352,7 @@ function scan(auto){
  .then(function(d){var R=radar(),have={};R.items.forEach(function(x){have[x.id]=1});R.seen.forEach(function(k){have[k]=1});
   var added=0,at=d.at||new Date().toISOString();(d.items||[]).forEach(function(x){if(!have[x.id]){x.found=at;R.items.push(x);added++}});if(added)R.newAt=at;
   var o={High:0,Medium:1,Low:2};R.items.sort(function(a,b){return((o[a.fit]!=null?o[a.fit]:3)-(o[b.fit]!=null?o[b.fit]:3))||String(a.deadline).localeCompare(String(b.deadline))});
-  R.last=d.at||new Date().toISOString();R.sources=d.sources||[];R.note=d.scoreError?("AI scoring failed: "+d.scoreError+". Matches shown unscored."):((d.total!=null?d.total+" aviation tenders found · ":"")+(added?added+" new on your Radar":"nothing new since the last scan")+". The robot scans every day at 8:00.");
+  if(d.list)SRC_LIST=d.list;R.last=d.at||new Date().toISOString();R.sources=d.sources||[];R.note=d.scoreError?("AI scoring failed: "+d.scoreError+". Matches shown unscored."):((d.total!=null?d.total+" aviation tenders found · ":"")+(added?added+" new on your Radar":"nothing new since the last scan")+". The robot scans every day at 8:00.");
   SCANNING=false;render();save();if(!auto||added)toast(added?added+" new match"+(added>1?"es":"")+" found":"No new matches")})
  .catch(function(e){SCANNING=false;rR();if(!auto)toast("Radar: "+(e&&e.message||"no connection"))});
 }
