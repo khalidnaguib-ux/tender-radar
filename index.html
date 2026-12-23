@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v25</title>
+<title>Tender Radar v26</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v25</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v26</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v25";
+var VER="Tender Radar v26";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -265,11 +265,10 @@ function sourceSheet(name){
 function inTenders(x){return (S.tenders||[]).some(function(t){return (x.l&&t.link===x.l)||String(t.title||"").toLowerCase()===String(x.t||"").toLowerCase()})}
 function srcState(x){var R=radar();
  if(inTenders(x))return'<span class="meta" style="margin:0;color:#1e8e4e;font-weight:600">✓ In Tenders</span>';
- if(R.items.some(function(y){return y.id===x.id}))return'<span class="meta" style="margin:0">On the Radar cards</span>';
  return'<a href="#" class="meta srcadd" data-id="'+esc(x.id)+'" style="margin:0;font-weight:700;color:var(--ink,#111)">+ Add to Tenders</a>'+(R.seen.indexOf(x.id)>=0?'<span class="meta" style="margin:0">(dismissed before)</span>':'')}
 document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest(".srcadd");if(!a)return;e.preventDefault();
  var id=a.getAttribute("data-id"),x=(SRC_LIST||[]).filter(function(y){return y.id===id})[0];if(!x)return;var R=radar();
- R.items.push({id:x.id,title:x.t,client:x.c,deadline:x.d,link:x.l,fit:x.fit&&x.fit!=="None"?x.fit:"Low",why:x.why,source:x.s});
+ if(!R.items.some(function(y){return y.id===x.id}))R.items.push({id:x.id,title:x.t,client:x.c,deadline:x.d,link:x.l,fit:x.fit&&x.fit!=="None"?x.fit:"Low",why:x.why,source:x.s});
  radarAdd(x.id);a.outerHTML='<span class="meta" style="margin:0;color:#1e8e4e;font-weight:600">✓ In Tenders</span>'});
 
 /* ---------- render ---------- */
