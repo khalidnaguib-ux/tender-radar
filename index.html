@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v32</title>
+<title>Tender Radar v33</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v32</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v33</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v32";
+var VER="Tender Radar v33";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -274,8 +274,9 @@ document.addEventListener("click",function(e){var a=e.target.closest&&e.target.c
 
 /* ---------- letter for the founder: Interested / Not interested ---------- */
 var LETTER_PAGE="https://khalidnaguib-ux.github.io/uats/tenders/";
-function votesBox(id){var V=(S.votes||{})[id];if(!V)return'';var y=[],n=[];Object.keys(V).forEach(function(w){(V[w].v==="yes"?y:n).push(w)});
- return'<div style="border:1px solid var(--line,#e3e3e3);border-radius:12px;padding:10px 12px;margin:0 0 12px"><b>Answers from the letter</b>'+(y.length?'<div style="color:#1e8e4e;margin-top:4px">✓ Interested ('+y.length+'): '+esc(y.join(", "))+'</div>':'')+(n.length?'<div class="meta" style="margin:4px 0 0">✗ Not interested ('+n.length+'): '+esc(n.join(", "))+'</div>':'')+(y.length&&n.length?'<div class="meta" style="margin:6px 0 0">Views differ: worth a short meeting to decide.</div>':'')+'</div>'}
+function votesBox(id){var V=(S.votes||{})[id];if(!V||!Object.keys(V).length)return'';var y=[],n=[];Object.keys(V).forEach(function(w){(V[w].v==="yes"?y:n).push(w)});
+ var row=function(w,yes){return'<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid var(--line,#e3e3e3)"><span style="'+(yes?'color:#1e8e4e;font-weight:600':'color:var(--mu)')+'">'+(yes?'✓ Interested':'✗ Not interested')+': '+esc(w)+'</span><a href="#" class="vdel" data-t="'+esc(id)+'" data-w="'+esc(w)+'" title="Remove this vote" style="flex:none;padding:2px 10px;color:var(--bad);font-weight:700;text-decoration:none">✕</a></div>'};
+ return'<div id="vbox" style="border:1px solid var(--line,#e3e3e3);border-radius:12px;padding:10px 12px;margin:0 0 12px"><b>Answers from the letter</b> <span class="meta" style="margin:0">· ✓ '+y.length+' · ✗ '+n.length+'</span>'+y.map(function(w){return row(w,1)}).join('')+n.map(function(w){return row(w,0)}).join('')+(y.length&&n.length?'<div class="meta" style="margin:6px 0 0">Views differ: worth a short meeting to decide.</div>':'')+'<div class="meta" style="margin:6px 0 0">✕ removes one person\'s vote on this tender only (e.g. a test).</div></div>'}
 function redaPill(id){var V=(S&&S.votes||{})[id];if(!V)return'';var y=[],n=[];Object.keys(V).forEach(function(w){(V[w].v==="yes"?y:n).push(w)});
  var nm=function(a){return a.length<=2?a.join(", "):a.length+" people"};
  return (y.length?'<span class="pill" title="'+esc(y.join(", "))+'" style="background:#d9f2e3;color:#145c33">✓ Interested: '+esc(nm(y))+'</span>':'')+(n.length?'<span class="pill" title="'+esc(n.join(", "))+'" style="background:#eceae4;color:#5f6673">✗ Not: '+esc(nm(n))+'</span>':'')}
@@ -297,7 +298,7 @@ function letterBuild(items,to){
  .catch(function(e){openSheet("Letter for Eng. Reda",'<p class="sub" style="color:var(--bad)">Could not create the letter: '+esc(e.message||String(e))+'</p>')})}
 function letterReplies(L){return (L.replies&&L.replies.length)?L.replies:(L.answeredAt?[{who:"",at:L.answeredAt,answers:L.answers||{},note:L.note||""}]:[])}
 function syncLetters(){if(!S)return;api("/admin/tender-letters").then(function(d){var V={},last=S.votesAt||"",newest=last;
- (d.letters||[]).forEach(function(L){letterReplies(L).forEach(function(r){if(r.at>newest)newest=r.at;var who=r.who||"Someone";Object.keys(r.answers||{}).forEach(function(k){V[k]=V[k]||{};var o=V[k][who];if(!o||o.at<r.at)V[k][who]={v:r.answers[k],at:r.at}})})});
+ (d.letters||[]).forEach(function(L){letterReplies(L).forEach(function(r){if(r.at>newest)newest=r.at;var who=r.who||"Someone";Object.keys(r.answers||{}).forEach(function(k){var hd=(S.voteHide||{})[k];if(hd&&hd[who]&&hd[who]>=r.at)return;V[k]=V[k]||{};var o=V[k][who];if(!o||o.at<r.at)V[k][who]={v:r.answers[k],at:r.at}})})});
  var ch=JSON.stringify(V)!==JSON.stringify(S.votes||{});S.votes=V;delete S.reda;
  if(ch){S.votesAt=newest;save();render();if(newest>last&&last)toast("New answers on your tender letter")}}).catch(function(){})}
 
@@ -353,6 +354,11 @@ function delReply(m){
  var rest=Object.keys(S.srcReplies||{}).map(function(k){return S.srcReplies[k]}).sort(function(a,b){return a.at<b.at?1:-1});
  if(rest.length)S.answers={at:rest[0].at,summary:rest[0].summary,lang:""};else delete S.answers;
  save();render();toast("Reply deleted");lettersSheet()}
+
+document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest(".vdel");if(!a)return;e.preventDefault();var t=a.getAttribute("data-t"),w=a.getAttribute("data-w");
+ if(!confirm("Remove "+w+"'s vote on this tender? The tender itself stays."))return;
+ var V=(S.votes||{})[t]||{},at=(V[w]||{}).at||new Date().toISOString();S.voteHide=S.voteHide||{};S.voteHide[t]=S.voteHide[t]||{};S.voteHide[t][w]=at;
+ delete V[w];save();render();var box=$("vbox");if(box){var h=votesBox(t);if(h)box.outerHTML=h;else box.remove()}toast("Vote removed")});
 
 /* ---------- render ---------- */
 function sortT(a,b){var x=dleft(a.deadline),y=dleft(b.deadline);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return x-y}
