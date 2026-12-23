@@ -18,7 +18,7 @@ const PROFILE = `Company profile (Egyptian aviation technology services company,
 Not a fit: construction works, equipment-only supply, catering, cleaning, ground handling, airline operations, IT unrelated to aviation, individual consultant posts (firms only), non-aviation work.`;
 
 const WB_TERMS = ["airport", "aviation", "civil aviation", "air navigation", "aeronautical", "airspace", "air traffic", "heliport", "aerodrome", "flight procedure", "navigation aids", "obstacle survey"];
-const AVIA = /flight procedure|\bifp|\bpbn\b|rnav|\brnp\b|airspace|aeronautic|obstacle|etod|terrain|air navigation|air traffic|\batc\b|\bais\b|\baim\b|\baip\b|notam|cartograph|chart|aerodrome|airport|heliport|\bcns\b|flight inspection|flight validation|aviation|air transport|navaid|navigation aid|\bils\b|dvor|flight check|\batm\b|simulator|survey/i;
+const AVIA = /flight procedure|\bifp|\bpbn\b|rnav|\brnp\b|airspace|aeronautic|obstacle|etod|terrain|air navigation|air traffic|\batc\b|\bais\b|\baim\b|\baip\b|notam|cartograph|chart|aerodrome|airport|heliport|\bcns\b|flight inspection|flight validation|aviation|air transport|navaid|navigation aid|\bils\b|dvor|flight check|\batm\b|(?:flight|atc|air traffic|tower|radar|aviation|aircraft) simulator|survey/i;
 const AVIA_UN = new RegExp(AVIA.source.replace("|survey", "").replace("|chart", ""), "i");
 const MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
 
