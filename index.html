@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v33</title>
+<title>Tender Radar v34</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v33</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v34</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v33";
+var VER="Tender Radar v34";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -306,8 +306,8 @@ var SRC_LETTER="https://khalidnaguib-ux.github.io/uats/letter/";
 function ago(at){try{return new Date(at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}catch(e){return at}}
 function lettersSheet(){
  openSheet("📬 Letters and replies",'<p class="sub">Loading…</p>');
- api("/admin/tender-letters").then(function(d){var mine={};(S.letters||[]).forEach(function(x){mine[x.id]=x});
-  var REPS=[];var h='<h4 style="margin:4px 0 6px">Tender letters · Interested / Not interested</h4>';
+ Promise.all([api("/admin/tender-letters"),api("/admin/asks").catch(function(){return{asks:[]}})]).then(function(both){var d=both[0],asks=both[1].asks||[];var mine={};(S.letters||[]).forEach(function(x){mine[x.id]=x});
+  var REPS=[];var h='<button class="btn" type="button" id="qb-new" style="text-align:center;background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700">✍️ New letter: ask anything</button>'+askSection(asks,REPS)+'<h4 style="margin:18px 0 6px">Tender letters · Interested / Not interested</h4>';
   var L=d.letters||[];if(!L.length)h+='<p class="sub">None yet. Create one from Tenders → ⇪ Export.</p>';
   L.forEach(function(x){var m=mine[x.id]||{},url=m.url||(LETTER_PAGE+"?id="+x.id),reps=letterReplies(x).slice().reverse();
    h+='<div style="border:1px solid var(--line,#e3e3e3);border-radius:12px;padding:10px 12px;margin:0 0 10px"><b>For '+esc(m.to||"(no name)")+'</b><div class="meta" style="margin:2px 0 6px">'+x.count+' tenders · created '+esc(ago(x.at))+' · <a href="'+esc(url)+'" target="_blank" rel="noopener">open ↗</a> · <a href="#" class="ltdel" data-id="'+esc(x.id)+'" style="color:var(--bad)">delete</a></div>';
@@ -330,6 +330,8 @@ function lettersSheet(){
   h+='<div style="border:1px dashed var(--line,#ccc);border-radius:12px;padding:10px 12px;margin-top:12px"><b>Send the sources letter to someone new</b>'+fld("Their name",inp("sl-to","","text","e.g. Eng. Reda"))+'<button class="btn" type="button" id="sl-copy" style="text-align:center">Copy their personal link</button></div>';
   openSheet("📬 Letters and replies",h);
   document.querySelectorAll("#shb .rep").forEach(function(el){el.onclick=function(){var R=REPS[+el.getAttribute("data-i")];openSheet(R[0],R[1]+'<button class="btn" type="button" id="rep-back" style="text-align:center;margin-top:14px">‹ Back to all letters</button><button class="btn" type="button" id="rep-del" style="text-align:center;color:var(--bad)">🗑 Delete this reply (e.g. a test)</button>');$("rep-back").onclick=lettersSheet;$("rep-del").onclick=function(){if(confirm("Delete this reply? Its answers are removed from the tenders too."))delReply(R[2])}}});
+  $("qb-new").onclick=function(){askBuilder()};
+  document.querySelectorAll("#shb .askdel").forEach(function(el){el.onclick=function(e){e.preventDefault();if(!confirm("Delete this letter and all its replies? The link will stop working."))return;api("/admin/ask-delete",{id:el.getAttribute("data-id")}).then(function(){toast("Letter deleted");lettersSheet()}).catch(function(e){toast(e.message)})}});
   document.querySelectorAll("#shb .ltdel").forEach(function(el){el.onclick=function(e){e.preventDefault();if(!confirm("Delete this whole letter and all its replies? The link will stop working."))return;api("/admin/tender-letter-delete",{id:el.getAttribute("data-id")}).then(function(){S.letters=(S.letters||[]).filter(function(x){return x.id!==el.getAttribute("data-id")});save();syncLetters();toast("Letter deleted");setTimeout(lettersSheet,600)}).catch(function(e){toast(e.message)})}});
   $("sl-copy").onclick=function(){var n=val("sl-to"),u=SRC_LETTER+(n?"?to="+encodeURIComponent(n):"");(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){toast("Link copied")},function(){prompt("Copy the link",u)})};
  }).catch(function(e){openSheet("📬 Letters and replies",'<p class="sub" style="color:var(--bad)">Could not load: '+esc(e.message||String(e))+'</p>')})}
@@ -349,6 +351,7 @@ function mergeDuplicateTenders(){if(!S||!S.tenders)return 0;var keep=[],gone=0;
  if(gone){var ids={};keep.forEach(function(k){ids[k.id]=1});S.tenders=S.tenders.filter(function(t){return ids[t.id]})}return gone}
 
 function delReply(m){
+ if(m.k==="q"){api("/admin/ask-reply-delete",{id:m.id,at:m.at}).then(function(){toast("Reply deleted");lettersSheet()}).catch(function(e){toast(e.message)});return}
  if(m.k==="t"){api("/admin/tender-reply-delete",{id:m.id,at:m.at}).then(function(){syncLetters();toast("Reply deleted");setTimeout(lettersSheet,700)}).catch(function(e){toast(e.message)});return}
  var C=crm();C.gone=C.gone||{};C.gone[m.rid]=new Date().toISOString();delete (S.srcReplies||{})[m.rid];
  var rest=Object.keys(S.srcReplies||{}).map(function(k){return S.srcReplies[k]}).sort(function(a,b){return a.at<b.at?1:-1});
@@ -359,6 +362,45 @@ document.addEventListener("click",function(e){var a=e.target.closest&&e.target.c
  if(!confirm("Remove "+w+"'s vote on this tender? The tender itself stays."))return;
  var V=(S.votes||{})[t]||{},at=(V[w]||{}).at||new Date().toISOString();S.voteHide=S.voteHide||{};S.voteHide[t]=S.voteHide[t]||{};S.voteHide[t][w]=at;
  delete V[w];save();render();var box=$("vbox");if(box){var h=votesBox(t);if(h)box.outerHTML=h;else box.remove()}toast("Vote removed")});
+
+/* ---------- question letters: ask anyone anything ---------- */
+var ASK_PAGE="https://khalidnaguib-ux.github.io/uats/ask/",QT=[["yn","Yes / No"],["io","In / Out"],["int","Interested / Not interested"],["ag","Agree / Disagree"],["custom","My own two words"],["text","Written answer"]],QB=null;
+function askBuilder(){if(!QB)QB={to:"",title:"",intro:"",tr:"",items:[{q:"",type:"yn",a:"",b:""}]};
+ var opts=function(v){return QT.map(function(t){return'<option value="'+t[0]+'"'+(t[0]===v?' selected':'')+'>'+t[1]+'</option>'}).join('')};
+ var rows=QB.items.map(function(it,i){return'<div style="border:1px solid var(--line,#e3e3e3);border-radius:12px;padding:10px 12px;margin:0 0 10px"><div style="display:flex;justify-content:space-between;align-items:center"><b>Question '+(i+1)+'</b>'+(QB.items.length>1?'<a href="#" class="qb-del" data-i="'+i+'" style="color:var(--bad);font-weight:700;text-decoration:none">✕</a>':'')+'</div>'+
+  '<textarea class="qb-q" data-i="'+i+'" rows="2" placeholder="Type your question or item…" style="width:100%;margin:6px 0">'+esc(it.q)+'</textarea>'+
+  '<select class="qb-t" data-i="'+i+'" style="width:100%">'+opts(it.type)+'</select>'+
+  (it.type==="custom"?'<div style="display:flex;gap:8px;margin-top:6px"><input class="qb-a" data-i="'+i+'" placeholder="First choice" value="'+esc(it.a)+'" style="flex:1"><input class="qb-b" data-i="'+i+'" placeholder="Second choice" value="'+esc(it.b)+'" style="flex:1"></div>':'')+'</div>'}).join('');
+ openSheet("✍️ New letter: ask anything",
+  fld("To (their name)",inp("qb-to",QB.to,"text","e.g. Eng. Reda"))+fld("Subject",inp("qb-ti",QB.title,"text","e.g. Meeting next week"))+
+  fld("Message (optional)",'<textarea id="qb-in" rows="3" placeholder="A short message above the questions…">'+esc(QB.intro)+'</textarea>')+
+  '<h4 style="margin:14px 0 8px">Questions</h4>'+rows+'<button class="btn" type="button" id="qb-add" style="text-align:center">+ Add a question</button>'+
+  fld("Add a translation",'<select id="qb-tr"><option value="">No, only as I typed</option><option value="ar"'+(QB.tr==="ar"?" selected":"")+'>Arabic (AI translates)</option><option value="en"'+(QB.tr==="en"?" selected":"")+'>English (AI translates)</option></select>')+
+  '<p class="sub">They also get a notes box, a Send button and Done, close.</p><button class="btn" type="button" id="qb-go" style="text-align:center;background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700">Create the letter</button>');
+ var read=function(){QB.to=val("qb-to");QB.title=val("qb-ti");QB.intro=$("qb-in").value;QB.tr=$("qb-tr").value;
+  document.querySelectorAll("#shb .qb-q").forEach(function(e){QB.items[+e.dataset.i].q=e.value});document.querySelectorAll("#shb .qb-t").forEach(function(e){QB.items[+e.dataset.i].type=e.value});
+  document.querySelectorAll("#shb .qb-a").forEach(function(e){QB.items[+e.dataset.i].a=e.value});document.querySelectorAll("#shb .qb-b").forEach(function(e){QB.items[+e.dataset.i].b=e.value})};
+ document.querySelectorAll("#shb .qb-t").forEach(function(e){e.onchange=function(){read();askBuilder()}});
+ document.querySelectorAll("#shb .qb-del").forEach(function(e){e.onclick=function(ev){ev.preventDefault();read();QB.items.splice(+e.dataset.i,1);askBuilder()}});
+ $("qb-add").onclick=function(){read();QB.items.push({q:"",type:QB.items[QB.items.length-1].type,a:"",b:""});askBuilder()};
+ $("qb-go").onclick=function(){read();var items=QB.items.filter(function(x){return x.q.trim()});if(!items.length){toast("Type at least one question");return}
+  var B=QB;openSheet("✍️ New letter",'<p class="sub">Creating'+(B.tr?' and translating':'')+'…</p>');
+  api("/admin/ask-create",{to:B.to,title:B.title,intro:B.intro,items:items,translate:B.tr},90000).then(function(d){
+   var url=ASK_PAGE+"?id="+d.id+(B.to?"&to="+encodeURIComponent(B.to):"");QB=null;
+   openSheet("✍️ Letter ready",'<p class="sub">✓ '+items.length+' question'+(items.length>1?'s':'')+(B.to?' for <b>'+esc(B.to)+'</b>':'')+(d.translated?', with translation':'')+(d.trError?' (translation failed, sent as typed)':'')+'. Open it and check it first, then send the link.</p><p style="word-break:break-all;font-size:14px"><a href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(url)+'</a></p>'+
+    '<button class="btn" type="button" id="qa-open" style="text-align:center;background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700">Open the letter</button><button class="btn" type="button" id="qa-copy" style="text-align:center">Copy the link</button>'+(navigator.share?'<button class="btn" type="button" id="qa-share" style="text-align:center">Share… (WhatsApp, Mail)</button>':'')+'<p class="sub">Replies appear in ⋯ → 📬 Letters and replies.</p>');
+   $("qa-open").onclick=function(){window.open(url,"_blank")};$("qa-copy").onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(function(){toast("Link copied")},function(){prompt("Copy the link",url)})};
+   if($("qa-share"))$("qa-share").onclick=function(){navigator.share({title:B.title||"A few questions",url:url}).catch(function(){})}})
+  .catch(function(e){openSheet("✍️ New letter",'<p class="sub" style="color:var(--bad)">Could not create it: '+esc(e.message||String(e))+'</p>')})}}
+function askSection(asks,REPS){var h='<h4 style="margin:4px 0 6px">Question letters · any subject</h4>';if(!asks.length)h+='<p class="sub">None yet.</p>';
+ asks.forEach(function(Q){var url=ASK_PAGE+"?id="+Q.id+(Q.to?"&to="+encodeURIComponent(Q.to):""),reps=(Q.replies||[]).slice().reverse();
+  h+='<div style="border:1px solid var(--line,#e3e3e3);border-radius:12px;padding:10px 12px;margin:0 0 10px"><b>'+esc(Q.title||"(no subject)")+'</b><div class="meta" style="margin:2px 0 6px">For '+esc(Q.to||"(no name)")+' · '+Q.items.length+' question'+(Q.items.length>1?'s':'')+' · '+esc(ago(Q.at))+' · <a href="'+esc(url)+'" target="_blank" rel="noopener">open ↗</a> · <a href="#" class="askdel" data-id="'+esc(Q.id)+'" style="color:var(--bad)">delete</a></div>';
+  if(!reps.length)h+='<div class="meta" style="margin:0">No reply yet.</div>';
+  reps.forEach(function(r){var det='<p class="sub">'+esc(r.who||"Someone")+' answered on '+esc(ago(r.at))+'.</p>'+Q.items.map(function(it,i){var a=(r.answers||{})[i];return'<div style="padding:9px 0;border-top:1px solid var(--line,#e3e3e3)"><div style="font-weight:600">'+(i+1)+'. '+esc(it.q)+'</div><div style="font-size:15px;margin-top:3px;'+(a?'color:#1e5aa8;font-weight:600':'color:var(--mu)')+'">'+(a?esc(a).replace(/\n/g,"<br>"):"No answer")+'</div></div>'}).join('')+(r.note?'<p style="margin-top:12px"><i>Note:</i> '+esc(r.note)+'</p>':'');
+   REPS.push([(Q.title||"Reply")+" · "+(r.who||"someone"),det,{k:"q",id:Q.id,at:r.at}]);
+   var short=Q.items.map(function(it,i){var a=(r.answers||{})[i];return it.type==="text"||!a?null:a}).filter(Boolean).slice(0,6).join(" · ");
+   h+='<div class="rep" data-i="'+(REPS.length-1)+'" style="cursor:pointer;border-top:1px solid var(--line,#e3e3e3);padding:8px 0 2px"><b>'+esc(r.who||"Someone")+'</b> <span class="meta" style="margin:0">· '+esc(ago(r.at))+'</span> <span style="float:right;color:#c98a1b;font-weight:600;font-size:14px">Read ›</span>'+(short?'<div style="font-size:14px;margin-top:4px">'+esc(short)+'</div>':'')+'</div>'});
+  h+='</div>'});return h}
 
 /* ---------- render ---------- */
 function sortT(a,b){var x=dleft(a.deadline),y=dleft(b.deadline);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return x-y}
