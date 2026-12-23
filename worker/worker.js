@@ -17,8 +17,8 @@ const PROFILE = `Company profile (Egyptian aviation technology services company,
 - Aviation software: safeguarding tools, airport web geo-portal, radar simulator
 Not a fit: construction works, equipment-only supply, catering, cleaning, ground handling, airline operations, IT unrelated to aviation, individual consultant posts (firms only), non-aviation work.`;
 
-const WB_TERMS = ["airport", "aviation", "air navigation", "aeronautical", "airspace", "air traffic", "heliport", "aerodrome"];
-const AVIA = /flight procedure|\bifp|\bpbn\b|rnav|\brnp\b|airspace|aeronautic|obstacle|etod|terrain|air navigation|air traffic|\batc\b|\bais\b|\baim\b|\baip\b|notam|cartograph|chart|aerodrome|airport|heliport|\bcns\b|flight inspection|flight validation|aviation|air transport|survey/i;
+const WB_TERMS = ["airport", "aviation", "civil aviation", "air navigation", "aeronautical", "airspace", "air traffic", "heliport", "aerodrome", "flight procedure", "navigation aids", "obstacle survey"];
+const AVIA = /flight procedure|\bifp|\bpbn\b|rnav|\brnp\b|airspace|aeronautic|obstacle|etod|terrain|air navigation|air traffic|\batc\b|\bais\b|\baim\b|\baip\b|notam|cartograph|chart|aerodrome|airport|heliport|\bcns\b|flight inspection|flight validation|aviation|air transport|navaid|navigation aid|\bils\b|dvor|flight check|\batm\b|simulator|survey/i;
 const AVIA_UN = new RegExp(AVIA.source.replace("|survey", "").replace("|chart", ""), "i");
 const MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
 
@@ -69,7 +69,7 @@ async function retryFetch(url, opt, tries = 3) {
 
 async function ted() {
   const since = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
-  const words = ["flight procedure", "airspace", "aeronautical", "obstacle data", "air navigation", "air traffic control", "heliport", "aerodrome"];
+  const words = ["flight procedure", "airspace", "aeronautical", "obstacle data", "air navigation", "air traffic control", "air traffic management", "heliport", "aerodrome", "airport", "aviation", "civil aviation", "navigation aids", "flight inspection", "ATC simulator", "aviation training"];
   const query = "(" + words.map(w => `FT~("${w}")`).join(" OR ") + `) AND PD>=${since}`;
   const r = await retryFetch("https://api.ted.europa.eu/v3/notices/search", {
     method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
