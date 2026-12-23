@@ -55,16 +55,28 @@ async function worldBank() {
   return [...out.values()];
 }
 
+// Retries when a site says it is busy (429) or briefly down (502/503/504), waiting as it asks (up to 20 s).
+async function retryFetch(url, opt, tries = 3) {
+  let r;
+  for (let i = 0; i < tries; i++) {
+    r = await fetch(url, opt);
+    if (![429, 502, 503, 504].includes(r.status) || i === tries - 1) return r;
+    const ra = Number(r.headers.get("Retry-After")) || 0;
+    await new Promise(z => setTimeout(z, Math.min(20000, ra ? ra * 1000 : (i ? 15000 : 5000))));
+  }
+  return r;
+}
+
 async function ted() {
   const since = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
   const words = ["flight procedure", "airspace", "aeronautical", "obstacle data", "air navigation", "air traffic control", "heliport", "aerodrome"];
   const query = "(" + words.map(w => `FT~("${w}")`).join(" OR ") + `) AND PD>=${since}`;
-  const r = await fetch("https://api.ted.europa.eu/v3/notices/search", {
+  const r = await retryFetch("https://api.ted.europa.eu/v3/notices/search", {
     method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
     body: JSON.stringify({ query, fields: ["publication-number", "notice-title", "buyer-name", "buyer-country", "deadline-receipt-tender-date-lot", "deadline-receipt-request-date-lot", "deadline-date-lot", "notice-type"],
       limit: 100, page: 1, scope: "ACTIVE", paginationMode: "PAGE_NUMBER" }),
   });
-  if (!r.ok) throw new Error("TED " + r.status + " " + (await r.text()).slice(0, 120));
+  if (!r.ok) throw new Error("TED " + r.status + (r.status === 429 ? " (busy)" : " " + strip(await r.text()).slice(0, 80)));
   const d = await r.json(), today = new Date().toISOString().slice(0, 10), out = [];
   for (const n of d.notices || []) {
     const pn = n["publication-number"]; if (!pn) continue;
@@ -265,8 +277,13 @@ async function runScan(env) {
   const sources = [];
   let all = [];
   for (const [name, fn] of [["World Bank", worldBank], ["EU TED", ted], ["UNDP", undp]]) {
-    try { const r = await fn(); sources.push({ name, ok: true, found: r.length }); all = all.concat(r); }
-    catch (e) { sources.push({ name, ok: false, error: String(e.message || e).slice(0, 160) }); }
+    try { const r = await fn(); sources.push({ name, ok: true, found: r.length }); all = all.concat(r); await store.put("raw:" + name, r); }
+    catch (e) {
+      // Keep yesterday's notices from this source so nothing disappears (or comes back as NEW) because of one bad morning.
+      const old = (await store.get("raw:" + name)) || [];
+      sources.push({ name, ok: false, error: String(e.message || e).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 100), kept: old.length });
+      all = all.concat(old);
+    }
   }
   const avia = all.filter(x => (/^(undp|ungm)-/.test(x.id) ? AVIA_UN : AVIA).test(x.title + " " + (x.project || "") + " " + (x.text || ""))).slice(0, 200);
   const cache = (await store.get("scores")) || {};
