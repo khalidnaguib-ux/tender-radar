@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v26</title>
+<title>Tender Radar v27</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v26</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v27</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v26";
+var VER="Tender Radar v27";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -223,7 +223,7 @@ function start(user){
  REF.onSnapshot(function(q){
   if(q.metadata&&q.metadata.hasPendingWrites)return;
   if(!q.exists){migrateSheet();return}
-  try{var d=JSON.parse((q.data()||{}).j||"{}");if(d&&d.tenders){S=d;if(!S.library)S.library=[];render();setSync("Saved",true);if(!AUTO){AUTO=true;var L=radar().last;setTimeout(function(){scan(true)},1200);setTimeout(function(){syncLeads(false)},1800)}}}catch(e){toast("Could not read the data")}
+  try{var d=JSON.parse((q.data()||{}).j||"{}");if(d&&d.tenders){S=d;if(!S.library)S.library=[];render();setSync("Saved",true);if(!AUTO){AUTO=true;var L=radar().last;setTimeout(function(){scan(true)},1200);setTimeout(function(){syncLeads(false)},1800);setTimeout(syncLetters,2600)}}}catch(e){toast("Could not read the data")}
  },function(e){setSync("No access",false);toast("No access to the data: "+(e&&e.code||"error"))});
 }
 
@@ -271,6 +271,26 @@ document.addEventListener("click",function(e){var a=e.target.closest&&e.target.c
  if(!R.items.some(function(y){return y.id===x.id}))R.items.push({id:x.id,title:x.t,client:x.c,deadline:x.d,link:x.l,fit:x.fit&&x.fit!=="None"?x.fit:"Low",why:x.why,source:x.s});
  radarAdd(x.id);a.outerHTML='<span class="meta" style="margin:0;color:#1e8e4e;font-weight:600">✓ In Tenders</span>'});
 
+/* ---------- letter for the founder: Interested / Not interested ---------- */
+var LETTER_PAGE="https://khalidnaguib-ux.github.io/uats/tenders/";
+function redaPill(id){var a=(S&&S.reda||{})[id];if(!a)return'';return a.v==="yes"?'<span class="pill" style="background:#d9f2e3;color:#145c33">Eng. Reda: interested</span>':'<span class="pill" style="background:#eceae4;color:#5f6673">Eng. Reda: not interested</span>'}
+function letterItems(){var seen={},out=[];
+ S.tenders.filter(active).sort(sortT).forEach(function(t){out.push({id:t.id,title:t.title,client:t.client,deadline:t.deadline||"",fit:t.fit,link:t.link||"",notes:t.notes||"",kind:t.stage||""});seen[(t.link||t.title).toLowerCase()]=1});
+ radar().items.forEach(function(x){var k=(x.link||x.title).toLowerCase();if(seen[k])return;seen[k]=1;out.push({id:x.id,title:x.title,client:x.client,deadline:x.deadline||"",fit:x.fit,link:x.link||"",why:x.why||"",kind:/^can/i.test(x.type||"")?"contract award notice (already awarded)":(x.type||"")})});
+ return out}
+function letterMake(){var items=letterItems();if(!items.length){toast("Nothing to put in the letter");return}
+ openSheet("Letter for Eng. Reda",'<p class="sub">Writing a short note for each of the '+items.length+' tenders in English and Arabic. This takes up to a minute…</p>');
+ api("/admin/tender-letter",{tenders:items},90000).then(function(d){var url=LETTER_PAGE+"?id="+d.id;S.letters=(S.letters||[]).concat([{id:d.id,at:new Date().toISOString(),count:d.count}]).slice(-20);save();
+  openSheet("Letter for Eng. Reda",'<p class="sub">✓ Ready: '+d.count+' tenders. Open it and check it first, then send the link.</p><p style="word-break:break-all;font-size:14px"><a href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(url)+'</a></p>'+
+   '<button class="btn" type="button" id="lt-open" style="text-align:center;background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700">Open the letter</button><button class="btn" type="button" id="lt-copy" style="text-align:center">Copy the link</button>'+(navigator.share?'<button class="btn" type="button" id="lt-share" style="text-align:center">Share… (WhatsApp, Mail)</button>':'')+
+   '<p class="sub">Add <b>&amp;lang=ar</b> at the end of the link to open it in Arabic. His choices appear on each tender as "Eng. Reda: interested / not interested".</p>');
+  $("lt-open").onclick=function(){window.open(url,"_blank")};$("lt-copy").onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(function(){toast("Link copied")},function(){prompt("Copy the link",url)})};
+  if($("lt-share"))$("lt-share").onclick=function(){navigator.share({title:"Tenders for United ATS",url:url}).catch(function(){})}})
+ .catch(function(e){openSheet("Letter for Eng. Reda",'<p class="sub" style="color:var(--bad)">Could not create the letter: '+esc(e.message||String(e))+'</p>')})}
+function syncLetters(){if(!S)return;api("/admin/tender-letters").then(function(d){var R=S.reda||{},ch=0;
+ (d.letters||[]).slice().reverse().forEach(function(L){if(!L.answeredAt)return;Object.keys(L.answers||{}).forEach(function(k){var o=R[k];if(!o||o.at<L.answeredAt){R[k]={v:L.answers[k],at:L.answeredAt};ch++}});if(L.note&&(!S.redaNote||S.redaNote.at<L.answeredAt))S.redaNote={t:L.note,at:L.answeredAt}});
+ if(ch){S.reda=R;save();render();toast("Eng. Reda answered on "+ch+" tender"+(ch>1?"s":""))}}).catch(function(){})}
+
 /* ---------- render ---------- */
 function sortT(a,b){var x=dleft(a.deadline),y=dleft(b.deadline);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return x-y}
 function active(t){return !DONE[t.status]&&t.stage!=="Closed"}
@@ -281,7 +301,7 @@ function daysBox(t){var n=dleft(t.deadline);if(n==null)return '<div class="days 
 function ckProg(t){var c=t.checklist||[],d=c.filter(function(x){return x.d}).length;return{d:d,n:c.length,p:c.length?Math.round(d*100/c.length):0}}
 function tCard(t){var p=ckProg(t);
  return '<button class="card" data-t="'+t.id+'"><div class="row"><div class="main"><div class="ttl">'+esc(t.title)+'</div><div class="meta">'+esc(t.client)+(t.deadline?' · '+fd(t.deadline):'')+'</div>'+
- '<div class="pills"><span class="pill p-'+esc(t.fit)+'">'+esc(t.fit)+' fit</span><span class="pill">'+esc(t.status)+'</span><span class="pill">'+esc(t.stage)+'</span></div></div>'+daysBox(t)+'</div>'+
+ '<div class="pills">'+redaPill(t.id)+'<span class="pill p-'+esc(t.fit)+'">'+esc(t.fit)+' fit</span><span class="pill">'+esc(t.status)+'</span><span class="pill">'+esc(t.stage)+'</span></div></div>'+daysBox(t)+'</div>'+
  (t.next?'<div class="next"><i>Next:</i> '+esc(t.next)+'</div>':'')+
  (p.n?'<div class="prog"><i style="width:'+p.p+'%"></i></div>':'')+'</button>'}
 function rT(){
@@ -338,7 +358,7 @@ function rR(){
  (R.sources||[]).map(function(x){return'<a href="#" class="srcl" data-s="'+esc(x.name)+'" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor"><b>'+esc(x.name)+'</b> '+(x.ok?'✓ '+x.found+' open':'✗ '+(/429|busy/i.test(x.error||"")?'busy this morning':esc(String(x.error||"error").replace(/<[^>]+>/g," ").slice(0,60)))+(x.kept?', kept '+x.kept+' from before':''))+'</a>'}).join(' · ')+(R.note?'<br>'+esc(R.note):'')+'</p>';
  var nN=list.filter(function(x){return R.newAt&&x.found===R.newAt}).length;if(nN)h+='<p class="src" style="color:var(--bad);font-weight:600">'+nN+' NEW from the scan of '+new Date(R.newAt).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+'</p>';
  list.sort(function(a,b){return (b.found===R.newAt)-(a.found===R.newAt)});
- h+=list.length?list.map(function(x){var n=dleft(x.deadline),isN=R.newAt&&x.found===R.newAt;return'<div class="card'+(isN?' isnew':'')+'"><div class="row"><div class="main"><div class="ttl">'+esc(x.title)+'</div>'+(x.original&&x.original!==x.title?'<div class="meta" style="font-style:italic">'+esc(x.original)+'</div>':'')+'<div class="meta">'+esc(x.client)+(x.deadline?' · '+fd(x.deadline):' · deadline not given')+'</div><div class="pills">'+(isN?'<span class="pill newb">NEW</span>':'')+'<span class="pill p-'+esc(x.fit)+'">'+esc(x.fit)+(x.fit=="Unscored"?'':' fit')+'</span><span class="pill">'+esc(x.source)+'</span>'+(x.type?'<span class="pill">'+esc(x.type)+'</span>':'')+'</div></div>'+(n!=null?'<div class="days '+(n<=7?"red":n<=21?"amb":"")+'"><b>'+n+'</b><span>days left</span></div>':'')+'</div>'+
+ h+=list.length?list.map(function(x){var n=dleft(x.deadline),isN=R.newAt&&x.found===R.newAt;return'<div class="card'+(isN?' isnew':'')+'"><div class="row"><div class="main"><div class="ttl">'+esc(x.title)+'</div>'+(x.original&&x.original!==x.title?'<div class="meta" style="font-style:italic">'+esc(x.original)+'</div>':'')+'<div class="meta">'+esc(x.client)+(x.deadline?' · '+fd(x.deadline):' · deadline not given')+'</div><div class="pills">'+redaPill(x.id)+(isN?'<span class="pill newb">NEW</span>':'')+'<span class="pill p-'+esc(x.fit)+'">'+esc(x.fit)+(x.fit=="Unscored"?'':' fit')+'</span><span class="pill">'+esc(x.source)+'</span>'+(x.type?'<span class="pill">'+esc(x.type)+'</span>':'')+'</div></div>'+(n!=null?'<div class="days '+(n<=7?"red":n<=21?"amb":"")+'"><b>'+n+'</b><span>days left</span></div>':'')+'</div>'+
   (x.why?'<div class="why"><i style="color:var(--mu);font-style:normal">Why:</i> '+esc(x.why)+'</div>':'')+
   '<div class="acts"><button type="button" class="yes" data-ra="'+esc(x.id)+'">Add</button>'+(x.link?'<a href="'+esc(x.link)+'" target="_blank" rel="noopener">Open ↗</a>':'')+'<button type="button" data-rd="'+esc(x.id)+'">Dismiss</button></div></div>'}).join(''):'<div class="empty">'+(R.last?"No new matches. The radar will look again tomorrow.":"Tap Scan now to look for tenders.")+'</div>';
  var PAID=[["Etimad","Saudi government tenders","Etimad"],["UNGM Pro","Tender alerts and restricted UN notices","UNGM Pro"],["DevelopmentAid","Full tender details and documents","DevelopmentAid"],["GlobalTenders / TendersOnTime / BidDetail","Tender aggregators","GlobalTenders / TendersOnTime / BidDetail"],["Dubai eSupply and Gulf portals","Supplier registration","Dubai eSupply and Gulf portals"],["ASECNA procurement","Supplier registration","ASECNA procurement"],["Ethiopian Airlines procurement","Supplier registration","Ethiopian Airlines procurement"]],ANS={},NOTE="",A=S.answers;
@@ -449,9 +469,9 @@ function printReport(){var L=exportList(),d=new Date();
   return'<div class="t"><h2>'+(i+1)+'. '+esc(t.title)+'</h2><table>'+[["Client",t.client],["Deadline",t.deadline?fd(t.deadline)+(n!=null?(n<0?" (passed)":" ("+n+" days left)"):""):"Not set yet"],["Fit",t.fit],["Stage",t.stage],["Status",t.status],["Our route",t.route],["Next step",t.next],["Funding",t.funding],["Notes",t.notes],["Source",t.link]].filter(function(x){return x[1]}).map(function(x){return'<tr><td>'+x[0]+'</td><td>'+esc(x[1])+'</td></tr>'}).join('')+'</table>'+
   (c.length?'<div style="margin-top:4px"><b>Requirements ('+r+' of '+c.length+' ready)</b><ul>'+c.map(function(x){return'<li>'+(x.d?'☑ ':'☐ ')+esc(x.t)+'</li>'}).join('')+'</ul></div>':'')+'</div>'}).join('');
  $("printout").innerHTML=h;setTimeout(function(){window.print()},100)}
-function exportSheet(){var L=exportList();if(!L.length){toast("No active tenders to export");return}
+function exportSheet(){var L=exportList();if(!L.length&&!radar().items.length){toast("No active tenders to export");return}setTimeout(function(){var b=$("x-letter");if(b)b.onclick=letterMake},0);
  var subj="Active tenders – "+fd(ymd(new Date()))+" ("+L.length+")",txt=exportText();
- openSheet("Export active tenders",'<p class="sub">'+L.length+' active tenders with deadline, fit, stage, route, next step, notes and every requirement. Edit anything before you send.</p>'+fld("To (optional)",inp("x-to","","email","name@company.com"))+fld("Subject",inp("x-sub",subj))+fld("Message",'<textarea id="x-body" style="min-height:300px;font-size:14px">'+esc(txt)+'</textarea>')+
+ openSheet("Export active tenders",'<button class="btn" type="button" id="x-letter" style="text-align:center;font-weight:700">✉ Letter for Eng. Reda: Interested / Not interested</button><p class="sub" style="margin-top:-4px">A page with every tender on your Radar and in Tenders, a short note under each in English and Arabic, and his choices sent back here.</p><hr style="border:0;border-top:1px solid var(--line,#e3e3e3);margin:14px 0">'+'<p class="sub">'+L.length+' active tenders with deadline, fit, stage, route, next step, notes and every requirement. Edit anything before you send.</p>'+fld("To (optional)",inp("x-to","","email","name@company.com"))+fld("Subject",inp("x-sub",subj))+fld("Message",'<textarea id="x-body" style="min-height:300px;font-size:14px">'+esc(txt)+'</textarea>')+
  '<button class="btn" type="button" id="x-mail" style="background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700;text-align:center">✉ Open in Mail</button>'+(navigator.share?'<button class="btn" type="button" id="x-share" style="text-align:center">Share… (Outlook, WhatsApp)</button>':'')+'<button class="btn" type="button" id="x-pdf" style="text-align:center">Save as PDF / Print</button><button class="btn" type="button" id="x-copy" style="text-align:center">Copy the text</button>');
  $("x-mail").onclick=function(){location.href="mailto:"+encodeURIComponent(val("x-to"))+"?subject="+encodeURIComponent(val("x-sub"))+"&body="+encodeURIComponent($("x-body").value)};
  if($("x-share"))$("x-share").onclick=function(){navigator.share({title:val("x-sub"),text:val("x-sub")+"\n\n"+$("x-body").value}).catch(function(){})};
