@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v28</title>
+<title>Tender Radar v29</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v28</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v29</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v28";
+var VER="Tender Radar v29";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -299,13 +299,15 @@ function ago(at){try{return new Date(at).toLocaleString("en-GB",{day:"numeric",m
 function lettersSheet(){
  openSheet("📬 Letters and replies",'<p class="sub">Loading…</p>');
  api("/admin/tender-letters").then(function(d){var mine={};(S.letters||[]).forEach(function(x){mine[x.id]=x});
-  var h='<h4 style="margin:4px 0 6px">Tender letters · Interested / Not interested</h4>';
+  var REPS=[];var h='<h4 style="margin:4px 0 6px">Tender letters · Interested / Not interested</h4>';
   var L=d.letters||[];if(!L.length)h+='<p class="sub">None yet. Create one from Tenders → ⇪ Export.</p>';
   L.forEach(function(x){var m=mine[x.id]||{},url=m.url||(LETTER_PAGE+"?id="+x.id),reps=(x.replies||[]).slice().reverse();
    h+='<div style="border:1px solid var(--line,#e3e3e3);border-radius:12px;padding:10px 12px;margin:0 0 10px"><b>For '+esc(m.to||"(no name)")+'</b><div class="meta" style="margin:2px 0 6px">'+x.count+' tenders · created '+esc(ago(x.at))+' · <a href="'+esc(url)+'" target="_blank" rel="noopener">open ↗</a></div>';
    if(!reps.length)h+='<div class="meta" style="margin:0">No reply yet.</div>';
    reps.forEach(function(r){var yes=[],no=[];Object.keys(r.answers||{}).forEach(function(k){(r.answers[k]==="yes"?yes:no).push(x.titles[k]||k)});
-    h+='<div style="border-top:1px solid var(--line,#e3e3e3);padding:8px 0 2px"><b>'+esc(r.who||"Someone (no name in the link)")+'</b> <span class="meta" style="margin:0">· '+esc(ago(r.at))+'</span>'+
+    var det='<p class="sub">'+esc(r.who||"Someone (no name in the link)")+' answered on '+esc(ago(r.at))+'.</p>'+Object.keys(x.titles||{}).map(function(k){var a=(r.answers||{})[k];return'<div style="padding:9px 0;border-top:1px solid var(--line,#e3e3e3)"><div style="font-weight:600">'+esc(x.titles[k])+'</div><div style="font-size:14px;margin-top:2px;'+(a==="yes"?'color:#1e8e4e;font-weight:600':'color:var(--mu)')+'">'+(a==="yes"?"✓ Interested":a==="no"?"✗ Not interested":"No answer")+'</div></div>'}).join('')+(r.note?'<p style="margin-top:12px"><i>Note:</i> '+esc(r.note)+'</p>':'');
+    REPS.push(["Reply from "+(r.who||"someone"),det]);
+    h+='<div class="rep" data-i="'+(REPS.length-1)+'" style="cursor:pointer;border-top:1px solid var(--line,#e3e3e3);padding:8px 0 2px"><b>'+esc(r.who||"Someone (no name in the link)")+'</b> <span class="meta" style="margin:0">· '+esc(ago(r.at))+'</span> <span style="float:right;color:#c98a1b;font-weight:600;font-size:14px">Read ›</span>'+
      (yes.length?'<div style="color:#1e8e4e;font-size:14px;margin-top:4px">✓ Interested ('+yes.length+'): '+esc(yes.join(" · "))+'</div>':'')+
      (no.length?'<div class="meta" style="margin:4px 0 0">✗ Not interested ('+no.length+'): '+esc(no.join(" · "))+'</div>':'')+
      (r.note?'<div style="font-size:14px;margin-top:4px"><i>Note:</i> '+esc(r.note)+'</div>':'')+'</div>'});
@@ -314,9 +316,12 @@ function lettersSheet(){
   h+='<h4 style="margin:18px 0 6px">Sources letter · Subscribed or not</h4><div class="meta" style="margin:0 0 6px"><a href="'+SRC_LETTER+'" target="_blank" rel="noopener">open ↗</a></div>';
   if(!SR.length)h+='<p class="sub">No reply yet. Replies arrive when the app checks for new leads.</p>';
   SR.forEach(function(r){var parts=String(r.summary||"").replace(/^Subscriptions:\s*/,"").split(" | Note: "),items=(parts[0]||"").split(/;\s*/).filter(Boolean),yes=items.filter(function(i){return/:\s*Yes$/i.test(i)}).map(function(i){return i.replace(/:\s*Yes$/i,"")});
-   h+='<div style="border-top:1px solid var(--line,#e3e3e3);padding:8px 0 2px"><b>'+esc(r.who||"Someone (no name in the link)")+'</b> <span class="meta" style="margin:0">· '+esc(ago(r.at))+'</span><div style="font-size:14px;margin-top:4px">'+(yes.length?'✓ Subscribed: '+esc(yes.join(" · ")):'Subscribed to none')+'</div>'+(parts[1]?'<div style="font-size:14px;margin-top:4px"><i>Note:</i> '+esc(parts[1])+'</div>':'')+'</div>'});
+   var det='<p class="sub">'+esc(r.who||"Someone (no name in the link)")+' answered on '+esc(ago(r.at))+'.</p>'+items.map(function(i){var m=i.match(/^(.*):\s*(Yes|No|not answered)$/i)||[0,i,""],v=String(m[2]).toLowerCase();return'<div style="padding:9px 0;border-top:1px solid var(--line,#e3e3e3);display:flex;justify-content:space-between;gap:10px"><span style="font-weight:600">'+esc(m[1])+'</span><span style="flex:none;font-size:14px;'+(v==="yes"?'color:#1e8e4e;font-weight:600':'color:var(--mu)')+'">'+(v==="yes"?"✓ Subscribed":v==="no"?"Not subscribed":"No answer")+'</span></div>'}).join('')+(parts[1]?'<p style="margin-top:12px"><i>Note:</i> '+esc(parts[1])+'</p>':'');
+   REPS.push(["Sources reply from "+(r.who||"someone"),det]);
+   h+='<div class="rep" data-i="'+(REPS.length-1)+'" style="cursor:pointer;border-top:1px solid var(--line,#e3e3e3);padding:8px 0 2px"><b>'+esc(r.who||"Someone (no name in the link)")+'</b> <span class="meta" style="margin:0">· '+esc(ago(r.at))+'</span> <span style="float:right;color:#c98a1b;font-weight:600;font-size:14px">Read ›</span><div style="font-size:14px;margin-top:4px">'+(yes.length?'✓ Subscribed: '+esc(yes.join(" · ")):'Subscribed to none')+'</div>'+(parts[1]?'<div style="font-size:14px;margin-top:4px"><i>Note:</i> '+esc(parts[1])+'</div>':'')+'</div>'});
   h+='<div style="border:1px dashed var(--line,#ccc);border-radius:12px;padding:10px 12px;margin-top:12px"><b>Send the sources letter to someone new</b>'+fld("Their name",inp("sl-to","","text","e.g. Eng. Reda"))+'<button class="btn" type="button" id="sl-copy" style="text-align:center">Copy their personal link</button></div>';
   openSheet("📬 Letters and replies",h);
+  document.querySelectorAll("#shb .rep").forEach(function(el){el.onclick=function(){var R=REPS[+el.getAttribute("data-i")];openSheet(R[0],R[1]+'<button class="btn" type="button" id="rep-back" style="text-align:center;margin-top:14px">‹ Back to all letters</button>');$("rep-back").onclick=lettersSheet}});
   $("sl-copy").onclick=function(){var n=val("sl-to"),u=SRC_LETTER+(n?"?to="+encodeURIComponent(n):"");(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){toast("Link copied")},function(){prompt("Copy the link",u)})};
  }).catch(function(e){openSheet("📬 Letters and replies",'<p class="sub" style="color:var(--bad)">Could not load: '+esc(e.message||String(e))+'</p>')})}
 
