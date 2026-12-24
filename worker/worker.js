@@ -67,24 +67,40 @@ async function retryFetch(url, opt, tries = 3) {
   return r;
 }
 
+// EU CPV codes for aviation: airport and ATC equipment, navaids, air-transport services, aerial mapping.
+const TED_CPV = ["34960000", "34962000", "34962100", "34962200", "34962210", "34962220", "34962230", "34963000", "34964000", "34965000", "34966000", "34967000", "34968000",
+  "63730000", "63731000", "63732000", "71354200", "35613000", "38115000"];
+let TED_STATS = null;
+
 async function ted() {
   const since = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
   const words = ["flight procedure", "airspace", "aeronautical", "obstacle data", "air navigation", "air traffic control", "air traffic management", "heliport", "aerodrome", "airport", "aviation", "civil aviation", "navigation aids", "flight inspection", "ATC simulator", "aviation training"];
-  const query = "(" + words.map(w => `FT~("${w}")`).join(" OR ") + `) AND PD>=${since}`;
-  const r = await retryFetch("https://api.ted.europa.eu/v3/notices/search", {
-    method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
-    body: JSON.stringify({ query, fields: ["publication-number", "notice-title", "buyer-name", "buyer-country", "deadline-receipt-tender-date-lot", "deadline-receipt-request-date-lot", "deadline-date-lot", "notice-type"],
-      limit: 100, page: 1, scope: "ACTIVE", paginationMode: "PAGE_NUMBER" }),
-  });
-  if (!r.ok) throw new Error("TED " + r.status + (r.status === 429 ? " (busy)" : " " + strip(await r.text()).slice(0, 80)));
-  const d = await r.json(), today = new Date().toISOString().slice(0, 10), out = [];
-  for (const n of d.notices || []) {
+  // Words find English notices; CPV codes (the EU's product codes, the same in every language) find the German, French, Spanish... ones.
+  const cpv = TED_CPV.map(c => `classification-cpv=${c}`).join(" OR ");
+  const wq = words.map(w => `FT~("${w}")`).join(" OR ");
+  let query = "(" + wq + " OR " + cpv + `) AND PD>=${since}`, cpvOk = true;
+  const fields = ["publication-number", "notice-title", "buyer-name", "buyer-country", "deadline-receipt-tender-date-lot", "deadline-receipt-request-date-lot", "deadline-date-lot", "notice-type", "classification-cpv"];
+  let all = [], total = 0;
+  for (let page = 1; page <= 3; page++) {
+    const r = await retryFetch("https://api.ted.europa.eu/v3/notices/search", {
+      method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ query, fields, limit: 100, page, scope: "ACTIVE", paginationMode: "PAGE_NUMBER" }),
+    });
+    if (r.status === 400 && cpvOk && page === 1) { cpvOk = false; query = "(" + wq + `) AND PD>=${since}`; page = 0; continue; }
+    if (!r.ok) { if (page > 1) break; throw new Error("TED " + r.status + (r.status === 429 ? " (busy)" : " " + strip(await r.text()).slice(0, 80))); }
+    const d = await r.json(); total = d.totalNoticeCount || total; all = all.concat(d.notices || []);
+    if ((d.notices || []).length < 100) break;
+  }
+  TED_STATS = { total, read: all.length, codes: cpvOk };
+  const today = new Date().toISOString().slice(0, 10), out = [];
+  for (const n of all) {
     const pn = n["publication-number"]; if (!pn) continue;
     if (/^(can|veat)/i.test(pick(n["notice-type"]))) continue;
     const dl = day(pick(n["deadline-receipt-tender-date-lot"]) || pick(n["deadline-receipt-request-date-lot"]) || pick(n["deadline-date-lot"]));
     if (dl && dl < today) continue;
     out.push({ id: "ted-" + pn, source: "EU TED", title: strip(pick(n["notice-title"])), client: [strip(pick(n["buyer-name"])), pick(n["buyer-country"])].filter(Boolean).join(" · "),
-      country: pick(n["buyer-country"]), type: tedType(pick(n["notice-type"])), deadline: dl, funding: "", link: "https://ted.europa.eu/en/notice/-/detail/" + pn, text: "" });
+      country: pick(n["buyer-country"]), type: tedType(pick(n["notice-type"])), deadline: dl, funding: "", link: "https://ted.europa.eu/en/notice/-/detail/" + pn,
+      text: "", cpvAvia: [].concat(n["classification-cpv"] || []).some(c => TED_CPV.some(k => String(c).startsWith(k.replace(/0+$/, "")))) });
   }
   return out;
 }
@@ -303,7 +319,7 @@ async function runScan(env) {
       all = all.concat(old);
     }
   }
-  const avia = all.filter(x => (/^(undp|ungm)-/.test(x.id) ? AVIA_UN : AVIA).test(x.title + " " + (x.project || "") + " " + (x.text || ""))).slice(0, 200);
+  const avia = all.filter(x => x.cpvAvia || (/^(undp|ungm)-/.test(x.id) ? AVIA_UN : AVIA).test(x.title + " " + (x.project || "") + " " + (x.text || ""))).slice(0, 200);
   const cache = (await store.get("scores")) || {};
   const todo = avia.filter(x => !cache[x.id]).slice(0, 120);
   let scoreError = "";
@@ -321,7 +337,7 @@ async function runScan(env) {
   const aviaIds = new Set(avia.map(x => x.id));
   const list = all.map(x => { const c = keep[x.id] || {}, st = !aviaIds.has(x.id) ? "other" : c.fit && c.fit !== "None" ? "match" : c.fit === "None" ? "no" : "unscored";
     return { id: x.id, s: x.source, t: (c.en || x.title || "").slice(0, 200), c: (x.client || "").slice(0, 90), d: x.deadline || "", l: x.link || "", st, fit: c.fit || "", why: (c.why || "").slice(0, 160) }; });
-  const result = { at: new Date().toISOString(), sources, checked: todo.length, total: avia.length, items, list, scoreError, newCount: fresh.length,
+  const result = { at: new Date().toISOString(), sources, checked: todo.length, total: avia.length, items, list, scoreError, tedStats: TED_STATS, newCount: fresh.length,
     newHigh: fresh.filter(x => x.fit === "High").length };
   await store.put("latest", result);
   return result;
@@ -341,6 +357,11 @@ export default {
     const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
     if (request.method === "OPTIONS") return new Response(null, { status: ok ? 204 : 403, headers: cors });
     if (!ok) return json({ error: "origin not allowed" }, 403);
+    if (request.method === "GET" && new URL(request.url).pathname === "/diag") {
+      const L = (await env.STORE.get(env.STORE.idFromName("main")).get("latest")) || {}, by = {};
+      (L.list || []).forEach(x => { const b = by[x.s] = by[x.s] || { read: 0, aviation: 0, match: 0, no: 0, unscored: 0, titles: [] }; b.read++; if (x.st !== "other") { b.aviation++; b[x.st]++; if (b.titles.length < 40) b.titles.push(x.st.toUpperCase() + " | " + (x.fit || "-") + " | " + x.t + (x.why ? " | " + x.why : "")); } });
+      return new Response(JSON.stringify({ at: L.at, sources: L.sources, ted: L.tedStats, scoreError: L.scoreError || "", cards: (L.items || []).length, by }, null, 1), { headers: { "Content-Type": "application/json; charset=utf-8" } });
+    }
     if (request.method !== "POST") return json({ error: "use POST" }, 405);
     let body = {}; try { body = await request.json(); } catch (e) {}
     const store = env.STORE.get(env.STORE.idFromName("main")), path = new URL(request.url).pathname;
