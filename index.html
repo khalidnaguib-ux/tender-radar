@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v35</title>
+<title>Tender Radar v36</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v35</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v36</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v35";
+var VER="Tender Radar v36";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -389,7 +389,7 @@ function askBuilder(){if(!QB)QB={to:"",title:"",intro:"",tr:"",items:[{q:"",type
   var B=QB;openSheet("✍️ New letter",'<p class="sub">Creating'+(B.tr?' and translating':'')+'…</p>');
   api("/admin/ask-create",{to:B.to,title:B.title,intro:B.intro,items:items,translate:B.tr},90000).then(function(d){
    var url=ASK_PAGE+"?id="+d.id+(B.to?"&to="+encodeURIComponent(B.to):"");QB=null;
-   openSheet("✍️ Letter ready",'<p class="sub">✓ '+items.length+' question'+(items.length>1?'s':'')+(B.to?' for <b>'+esc(B.to)+'</b>':'')+(d.translated?', with translation':'')+(d.trError?' (translation failed, sent as typed)':'')+'. Open it and check it first, then send the link.</p><p style="word-break:break-all;font-size:14px"><a href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(url)+'</a></p>'+
+   openSheet("✍️ Letter ready",'<p class="sub">✓ '+items.length+' question'+(items.length>1?'s':'')+(B.to?' for <b>'+esc(B.to)+'</b>':'')+(d.translating?'. The translation will be ready in about a minute':'')+'. Open it and check it first, then send the link.</p><p style="word-break:break-all;font-size:14px"><a href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(url)+'</a></p>'+
     '<button class="btn" type="button" id="qa-open" style="text-align:center;background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700">Open the letter</button><button class="btn" type="button" id="qa-copy" style="text-align:center">Copy the link</button>'+(navigator.share?'<button class="btn" type="button" id="qa-share" style="text-align:center">Share… (WhatsApp, Mail)</button>':'')+'<p class="sub">Replies appear in ⋯ → 📬 Letters and replies.</p>');
    $("qa-open").onclick=function(){window.open(url,"_blank")};$("qa-copy").onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(function(){toast("Link copied")},function(){prompt("Copy the link",url)})};
    if($("qa-share"))$("qa-share").onclick=function(){navigator.share({title:B.title||"A few questions",url:url}).catch(function(){})}})
