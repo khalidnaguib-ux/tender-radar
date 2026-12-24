@@ -15,10 +15,12 @@ const PROFILE = `Company profile (Egyptian aviation technology services company,
 - Aerodrome certification consultancy, airport planning and design, CNS maintenance, flight validation and inspection
 - Aviation training (ICAO STPs: ATS induction, SAR, AVSEC, airworthiness inspectors, NOTAM/AIP, cartography), ATC simulators
 - Aviation software: safeguarding tools, airport web geo-portal, radar simulator
+- Helipad, helideck and heliport layout design and approval support with the aviation authority (e.g. GACA in Saudi Arabia) for hospitals, military, offshore and rooftop sites; aeronautical surveys for IFPD
+- Current work and priority markets: Saudi Arabia (GACA projects, e.g. a hospital helipad layout design and an airport aeronautical survey for IFPD) and the Gulf, then Egypt, Africa and the Middle East
 Not a fit: construction works, equipment-only supply, catering, cleaning, ground handling, airline operations, IT unrelated to aviation, individual consultant posts (firms only), non-aviation work.`;
 
-const WB_TERMS = ["airport", "aviation", "civil aviation", "air navigation", "aeronautical", "airspace", "air traffic", "heliport", "aerodrome", "flight procedure", "navigation aids", "obstacle survey"];
-const AVIA = /flight procedure|\bifp|\bpbn\b|rnav|\brnp\b|airspace|aeronautic|obstacle|etod|terrain|air navigation|air traffic|\batc\b|\bais\b|\baim\b|\baip\b|notam|cartograph|chart|aerodrome|airport|heliport|\bcns\b|flight inspection|flight validation|aviation|air transport|navaid|navigation aid|\bils\b|dvor|flight check|\batm\b|(?:flight|atc|air traffic|tower|radar|aviation|aircraft) simulator|survey/i;
+const WB_TERMS = ["airport", "aviation", "civil aviation", "air navigation", "aeronautical", "airspace", "air traffic", "heliport", "aerodrome", "flight procedure", "navigation aids", "obstacle survey", "helipad", "aeronautical survey"];
+const AVIA = /flight procedure|helipad|helideck|\bgaca\b|\bifp|\bpbn\b|rnav|\brnp\b|airspace|aeronautic|obstacle|etod|terrain|air navigation|air traffic|\batc\b|\bais\b|\baim\b|\baip\b|notam|cartograph|chart|aerodrome|airport|heliport|\bcns\b|flight inspection|flight validation|aviation|air transport|navaid|navigation aid|\bils\b|dvor|flight check|\batm\b|(?:flight|atc|air traffic|tower|radar|aviation|aircraft) simulator|survey/i;
 const AVIA_UN = new RegExp(AVIA.source.replace("|survey", "").replace("|chart", ""), "i");
 const MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
 
@@ -74,7 +76,7 @@ let TED_STATS = null;
 
 async function ted() {
   const since = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
-  const words = ["flight procedure", "airspace", "aeronautical", "obstacle data", "air navigation", "air traffic control", "air traffic management", "heliport", "aerodrome", "airport", "aviation", "civil aviation", "navigation aids", "flight inspection", "ATC simulator", "aviation training"];
+  const words = ["flight procedure", "airspace", "aeronautical", "obstacle data", "air navigation", "air traffic control", "air traffic management", "heliport", "aerodrome", "airport", "aviation", "civil aviation", "navigation aids", "flight inspection", "ATC simulator", "aviation training", "helipad", "helideck", "aeronautical survey"];
   // Words find English notices; CPV codes (the EU's product codes, the same in every language) find the German, French, Spanish... ones.
   const cpv = TED_CPV.map(c => `classification-cpv=${c}`).join(" OR ");
   const wq = words.map(w => `FT~("${w}")`).join(" OR ");
@@ -135,7 +137,7 @@ async function undp() {
 
 // UNGM: the UN's common marketplace (ICAO, UNOPS, WFP, UNICEF and others). Searched by title words.
 async function ungm() {
-  const words = ["airport", "aviation", "air navigation", "aeronautical", "airspace", "air traffic", "aerodrome", "heliport", "flight procedure", "obstacle"];
+  const words = ["airport", "aviation", "air navigation", "aeronautical", "airspace", "air traffic", "aerodrome", "heliport", "flight procedure", "obstacle", "helipad", "aeronautical survey"];
   const now = new Date(), d = `${String(now.getUTCDate()).padStart(2, "0")}-${Object.keys(MON)[now.getUTCMonth()].replace(/^./, c => c.toUpperCase())}-${now.getUTCFullYear()}`;
   const today = now.toISOString().slice(0, 10), out = new Map(); let fails = 0, lastErr = "", rows = 0;
   // UNGM wants the security code from its own page (and the cookie that goes with it) on every search.
