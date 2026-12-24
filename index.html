@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v34</title>
+<title>Tender Radar v35</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v34</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v35</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v34";
+var VER="Tender Radar v35";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -372,6 +372,7 @@ function askBuilder(){if(!QB)QB={to:"",title:"",intro:"",tr:"",items:[{q:"",type
   '<select class="qb-t" data-i="'+i+'" style="width:100%">'+opts(it.type)+'</select>'+
   (it.type==="custom"?'<div style="display:flex;gap:8px;margin-top:6px"><input class="qb-a" data-i="'+i+'" placeholder="First choice" value="'+esc(it.a)+'" style="flex:1"><input class="qb-b" data-i="'+i+'" placeholder="Second choice" value="'+esc(it.b)+'" style="flex:1"></div>':'')+'</div>'}).join('');
  openSheet("✍️ New letter: ask anything",
+  '<details style="margin:0 0 12px"><summary style="font-weight:700;cursor:pointer">📋 Paste a whole draft (fills everything)</summary><textarea id="qb-paste" rows="6" placeholder="To: …&#10;Subject: …&#10;Message: …&#10;Questions:&#10;- [Agree] …&#10;- [Yes] …&#10;- [Written] …" style="width:100%;margin-top:8px"></textarea><button class="btn" type="button" id="qb-fill" style="text-align:center">Fill the letter from this draft</button></details>'+
   fld("To (their name)",inp("qb-to",QB.to,"text","e.g. Eng. Reda"))+fld("Subject",inp("qb-ti",QB.title,"text","e.g. Meeting next week"))+
   fld("Message (optional)",'<textarea id="qb-in" rows="3" placeholder="A short message above the questions…">'+esc(QB.intro)+'</textarea>')+
   '<h4 style="margin:14px 0 8px">Questions</h4>'+rows+'<button class="btn" type="button" id="qb-add" style="text-align:center">+ Add a question</button>'+
@@ -382,6 +383,7 @@ function askBuilder(){if(!QB)QB={to:"",title:"",intro:"",tr:"",items:[{q:"",type
   document.querySelectorAll("#shb .qb-a").forEach(function(e){QB.items[+e.dataset.i].a=e.value});document.querySelectorAll("#shb .qb-b").forEach(function(e){QB.items[+e.dataset.i].b=e.value})};
  document.querySelectorAll("#shb .qb-t").forEach(function(e){e.onchange=function(){read();askBuilder()}});
  document.querySelectorAll("#shb .qb-del").forEach(function(e){e.onclick=function(ev){ev.preventDefault();read();QB.items.splice(+e.dataset.i,1);askBuilder()}});
+ $("qb-fill").onclick=function(){var t=$("qb-paste").value;if(!t.trim()){toast("Paste the draft first");return}var d=parseDraft(t);if(!d.items.length){toast("No questions found: start each with -");return}QB=d;askBuilder();toast("Filled: "+d.items.length+" questions")};
  $("qb-add").onclick=function(){read();QB.items.push({q:"",type:QB.items[QB.items.length-1].type,a:"",b:""});askBuilder()};
  $("qb-go").onclick=function(){read();var items=QB.items.filter(function(x){return x.q.trim()});if(!items.length){toast("Type at least one question");return}
   var B=QB;openSheet("✍️ New letter",'<p class="sub">Creating'+(B.tr?' and translating':'')+'…</p>');
@@ -401,6 +403,18 @@ function askSection(asks,REPS){var h='<h4 style="margin:4px 0 6px">Question lett
    var short=Q.items.map(function(it,i){var a=(r.answers||{})[i];return it.type==="text"||!a?null:a}).filter(Boolean).slice(0,6).join(" · ");
    h+='<div class="rep" data-i="'+(REPS.length-1)+'" style="cursor:pointer;border-top:1px solid var(--line,#e3e3e3);padding:8px 0 2px"><b>'+esc(r.who||"Someone")+'</b> <span class="meta" style="margin:0">· '+esc(ago(r.at))+'</span> <span style="float:right;color:#c98a1b;font-weight:600;font-size:14px">Read ›</span>'+(short?'<div style="font-size:14px;margin-top:4px">'+esc(short)+'</div>':'')+'</div>'});
   h+='</div>'});return h}
+
+function parseDraft(t){var Q={to:"",title:"",intro:"",tr:"",items:[]},mode="",TY={agree:"ag",disagree:"ag",yes:"yn","yes/no":"yn",in:"io","in/out":"io",interested:"int",written:"text",text:"text"};
+ String(t).replace(/\r/g,"").split("\n").forEach(function(l){var m;
+  if((m=l.match(/^\s*(to|إلى)\s*:\s*(.*)$/i))){Q.to=m[2].trim();mode="";return}
+  if((m=l.match(/^\s*(subject|الموضوع)\s*:\s*(.*)$/i))){Q.title=m[2].trim();mode="";return}
+  if((m=l.match(/^\s*(translate|translation|الترجمة)\s*:\s*(.*)$/i))){var v=m[2].toLowerCase();Q.tr=/arab|عرب/.test(v)?"ar":/engl|إنج/.test(v)?"en":"";mode="";return}
+  if((m=l.match(/^\s*(message|الرسالة)\s*:\s*(.*)$/i))){Q.intro=m[2].trim();mode="msg";return}
+  if(/^\s*(questions|الأسئلة)\s*:\s*$/i.test(l)){mode="q";return}
+  if((m=l.match(/^\s*[-•*]\s*(?:\[([^\]]+)\])?\s*(.+)$/))){var tag=(m[1]||"agree").trim(),low=tag.toLowerCase(),it={q:m[2].trim(),type:TY[low]||"ag",a:"",b:""};
+   if(!TY[low]&&tag.indexOf("/")>0){var ab=tag.split("/");it.type="custom";it.a=ab[0].trim();it.b=ab.slice(1).join("/").trim()}Q.items.push(it);mode="q";return}
+  if(mode==="msg")Q.intro+=(Q.intro?"\n":"")+l});
+ Q.intro=Q.intro.trim();return Q}
 
 /* ---------- render ---------- */
 function sortT(a,b){var x=dleft(a.deadline),y=dleft(b.deadline);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return x-y}
