@@ -188,6 +188,111 @@ async function ungm() {
   return [...out.values()];
 }
 
+// ---- Extra sources. Each runs in its own robot run (own cron, or its own call from Scan now), keeps its open notices
+// in the store, and the main scan only reads what they kept. That keeps every run under Cloudflare's call limit. ----
+const todayStr = () => new Date().toISOString().slice(0, 10);
+const hash = s => { let h = 5381; for (const c of String(s)) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
+async function saveStat(store, name, st) { await store.put("stat:" + name, { ...st, at: new Date().toISOString() }); }
+
+// UK Find a Tender: the UK's official notice service (UK tenders left EU TED after Brexit). Free OCDS feed, no key.
+// Reads every notice updated since the last run and keeps the aviation ones.
+async function ukFts(store) {
+  const name = "UK Find a Tender", started = new Date(), today = todayStr();
+  const keep = new Map(((await store.get("raw:" + name)) || []).filter(x => !x.deadline || x.deadline >= today).map(x => [x.id, x]));
+  const ck = (await store.get("ftsCk")) || {};
+  const from = ck.from || new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 19);
+  let url = ck.cursor ? `https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?limit=100&stages=tender&cursor=${encodeURIComponent(ck.cursor)}`
+    : `https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages?limit=100&stages=tender&updatedFrom=${from}`;
+  let pages = 0, read = 0, next = "";
+  try {
+    while (url && pages < 35) {
+      const r = await retryFetch(url, { headers: { ...UA, Accept: "application/json" } }, 2);
+      if (!r.ok) throw new Error("Find a Tender " + r.status);
+      const d = await r.json(); pages++;
+      for (const rel of d.releases || []) {
+        read++;
+        const t = rel.tender || {}, tags = [].concat(rel.tag || []).join(" ");
+        if (/cancel/i.test(tags) || /cancelled|complete|unsuccessful|withdrawn/i.test(t.status || "")) { keep.delete("uk-" + rel.ocid); continue; }
+        const dl = day((t.tenderPeriod || {}).endDate); if (dl && dl < today) continue;
+        const codes = [(t.classification || {}).id].concat(...(t.items || []).map(i => [(i.classification || {}).id, ...(i.additionalClassifications || []).map(c => c.id)])).filter(Boolean);
+        const cpvAvia = codes.some(c => TED_CPV.some(k => String(c).startsWith(k.replace(/0+$/, ""))));
+        const title = strip(t.title), text = strip(t.description).slice(0, 700);
+        if (!cpvAvia && !AVIA_UN.test(title + " " + text)) continue;
+        keep.set("uk-" + rel.ocid, { id: "uk-" + rel.ocid, source: "UK Find a Tender", title, client: [strip((rel.buyer || {}).name), "United Kingdom"].filter(Boolean).join(" · "),
+          country: "United Kingdom", type: /planning/i.test(tags) ? "Prior notice" : "Tender", deadline: dl, funding: "", link: "https://www.find-tender.service.gov.uk/Notice/" + rel.id, text, cpvAvia });
+      }
+      next = (d.links || {}).next || ""; url = next;
+    }
+    // Finished: next time start from now (one hour of overlap). Stopped at the page limit: carry on from the same place next time.
+    await store.put("ftsCk", url ? { cursor: (new URL(url).searchParams.get("cursor") || "") } : { from: new Date(started - 3600e3).toISOString().slice(0, 19) });
+    const list = [...keep.values()].slice(-300);
+    await store.put("raw:" + name, list); await saveStat(store, name, { ok: true, found: list.length, read, pages });
+    return { ok: true, found: list.length, read, pages };
+  } catch (e) {
+    const err = String(e.message || e).slice(0, 100);
+    await saveStat(store, name, { ok: false, error: err, kept: keep.size }); return { ok: false, error: err };
+  }
+}
+
+// Web search: Gemini searches Google for open tenders that match the profile, on any site (Saudi Etimad notices that
+// Google has listed, Gulf and African aviation authorities, airport sites, aggregators). Every find needs a future
+// closing date; each link is opened once to check it is real, otherwise a Google search for the title is given.
+const WEB_ASKS = [
+  "Open tenders, RFPs, RFQs or expressions of interest for instrument flight procedure design (PBN, RNAV, RNP), airspace design, aeronautical studies, aeronautical or obstacle surveys, eTOD, aeronautical charts, AIM/AIP or aerodrome certification consultancy, anywhere in the world, especially the Middle East and Africa.",
+  "Open tenders in Saudi Arabia and the Gulf (Etimad, GACA, Saudi airports, hospitals, NEOM, Red Sea, UAE GCAA, Oman, Qatar, Kuwait, Bahrain) for helipad, heliport or helideck design and approval, airport or airstrip design, aeronautical surveys or flight procedures. Search in English and Arabic (منافسة، مهبط طائرات عمودية، تصميم مطار، هيئة الطيران المدني، مسح ملاحي).",
+  "Open tenders from civil aviation authorities, air navigation service providers and airport companies in Egypt and Africa (NANSC, Egyptian Airports Company, ASECNA, Kenya, Nigeria, Ethiopia, Tanzania, Ghana, Morocco, Tunisia, Sudan, Libya and others) for aviation consultancy, flight procedures, aeronautical surveys, AIM, airport master plans, aviation training or ATC simulators.",
+];
+async function webSweep(env, store, force) {
+  const name = "Web search", today = todayStr();
+  const st = (await store.get("stat:" + name)) || {};
+  const old = ((await store.get("raw:" + name)) || []).filter(x => x.deadline && x.deadline >= today);
+  if (!force && st.at && Date.now() - new Date(st.at) < 6 * 3600e3) return { ...st, skipped: true };
+  const base = "https://generativelanguage.googleapis.com/v1beta", headers = { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY };
+  const found = [], errs = [];
+  for (const ask of WEB_ASKS) {
+    const prompt = PROFILE + "\n\nToday is " + today + ". Use Google Search. " + ask +
+      "\nList only real notices that are still open: the closing date must be after today. Skip awarded contracts, job posts for individuals, and anything you are not sure is a real current notice." +
+      "\nAnswer with only a JSON array (no other text), up to 8 items: [{\"title\":\"\",\"buyer\":\"\",\"country\":\"\",\"deadline\":\"YYYY-MM-DD\",\"link\":\"https://... the notice page\",\"type\":\"Tender / RFP / EOI ...\",\"summary\":\"one short sentence\"}]. If none, answer [].";
+    let got = null, lastErr = "";
+    for (const model of ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite"]) {
+      const r = await fetch(`${base}/models/${model}:generateContent`, { method: "POST", headers,
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0 } }) });
+      if (!r.ok) { lastErr = "Gemini " + r.status; if (r.status === 400 && /API key/i.test(await r.text())) throw new Error("Gemini key refused"); continue; }
+      const d = await r.json(), txt = (d?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
+      const a = txt.indexOf("["), b = txt.lastIndexOf("]");
+      try { got = a >= 0 && b > a ? JSON.parse(txt.slice(a, b + 1)) : []; } catch (e) { got = null; lastErr = "unreadable answer"; continue; }
+      break;
+    }
+    if (!got) { errs.push(lastErr); continue; }
+    for (const x of got) {
+      const dl = day(x && x.deadline), title = strip(x && x.title);
+      if (!title || !dl || dl < today) continue;
+      found.push({ id: "web-" + hash((title + "|" + strip(x.buyer)).toLowerCase()), source: "Web search", title, client: [strip(x.buyer), strip(x.country)].filter(Boolean).join(" · "),
+        country: strip(x.country), type: strip(x.type), deadline: dl, funding: "", link: /^https?:\/\//.test(x.link || "") ? String(x.link) : "", text: strip(x.summary).slice(0, 400) });
+    }
+  }
+  if (errs.length === WEB_ASKS.length) { const err = errs[0] || "no answer"; await saveStat(store, name, { ok: false, error: err, kept: old.length }); return { ok: false, error: err }; }
+  // Check each new link once (at most 12): a page that does not open is replaced by a Google search for the title.
+  const known = new Map(old.map(x => [x.id, x]));
+  let checks = 0;
+  for (const x of found) {
+    if (known.has(x.id)) continue;
+    let ok = false;
+    if (x.link && checks < 12) {
+      checks++;
+      try { const c = new AbortController(), tm = setTimeout(() => c.abort(), 6000);
+        const r = await fetch(x.link, { headers: UA, redirect: "follow", signal: c.signal }); clearTimeout(tm);
+        ok = r.status < 400 || r.status === 403 || r.status === 401;      // 401/403: page exists but asks for a login or blocks robots
+      } catch (e) {}
+    }
+    if (!ok) { x.link = "https://www.google.com/search?q=" + encodeURIComponent(x.title + " " + (x.client || "")); x.text = (x.text ? x.text + " " : "") + "(Link not confirmed: search result.)"; }
+    known.set(x.id, x);
+  }
+  const list = [...known.values()].filter(x => x.deadline >= today).slice(-80);
+  await store.put("raw:" + name, list); await saveStat(store, name, { ok: true, found: list.length, newFinds: found.length });
+  return { ok: true, found: list.length };
+}
+
 let cachedModels = null;
 async function pickModels(base, headers) {
   if (cachedModels) return cachedModels;
@@ -321,7 +426,14 @@ async function runScan(env) {
       all = all.concat(old);
     }
   }
-  const avia = all.filter(x => x.cpvAvia || (/^(undp|ungm)-/.test(x.id) ? AVIA_UN : AVIA).test(x.title + " " + (x.project || "") + " " + (x.text || ""))).slice(0, 200);
+  // UK Find a Tender and Web search run on their own; here we only read what they kept.
+  for (const name of ["UK Find a Tender", "Web search"]) {
+    const st = (await store.get("stat:" + name)) || null, raw = (await store.get("raw:" + name)) || [], today = new Date().toISOString().slice(0, 10);
+    const open = raw.filter(x => !x.deadline || x.deadline >= today);
+    sources.push(!st ? { name, ok: true, found: open.length, pending: true } : st.ok ? { name, ok: true, found: open.length, at: st.at } : { name, ok: false, error: st.error, kept: open.length, at: st.at });
+    all = all.concat(open);
+  }
+  const avia = all.filter(x => x.cpvAvia || /^web-/.test(x.id) || (/^(undp|ungm|uk)-/.test(x.id) ? AVIA_UN : AVIA).test(x.title + " " + (x.project || "") + " " + (x.text || ""))).slice(0, 200);
   const cache = (await store.get("scores")) || {};
   const todo = avia.filter(x => !cache[x.id]).slice(0, 120);
   let scoreError = "";
@@ -347,6 +459,9 @@ async function runScan(env) {
 
 export default {
   async scheduled(event, env, ctx) {
+    const store0 = env.STORE.get(env.STORE.idFromName("main"));
+    if (event.cron === "20 5 * * *") { ctx.waitUntil(ukFts(store0)); return; }
+    if (event.cron === "40 5 * * *") { ctx.waitUntil(webSweep(env, store0, true).catch(e => saveStat(store0, "Web search", { ok: false, error: String(e.message || e).slice(0, 100) }))); return; }
     ctx.waitUntil((async () => {
       const r = await runScan(env), store = env.STORE.get(env.STORE.idFromName("main"));
       if (r.newCount) await pushAll(store, { n: r.newCount, body: r.newCount + " new tender" + (r.newCount > 1 ? "s" : "") + " on the radar" + (r.newHigh ? " (" + r.newHigh + " high fit)" : "") });
@@ -379,6 +494,11 @@ export default {
       return json(await pushAll(store, { n: 1, body: "Test alert: this is how new tenders will reach you" }));
     }
     if (!env.GEMINI_API_KEY) return json({ error: "missing GEMINI_API_KEY" }, 500);
+    // Scan now calls these two first, each as its own run. UK at most every 30 minutes, web search at most every 6 hours.
+    if (path === "/extra-uk") { const st = (await store.get("stat:UK Find a Tender")) || {};
+      if (st.at && Date.now() - new Date(st.at) < 1800e3) return json({ ...st, skipped: true }); return json(await ukFts(store)); }
+    if (path === "/extra-web") { try { return json(await webSweep(env, store, false)); }
+      catch (e) { const err = String(e.message || e).slice(0, 100); await saveStat(store, "Web search", { ok: false, error: err }); return json({ ok: false, error: err }); } }
     if (Array.isArray(body.seen)) await store.put("seenIds", body.seen.slice(-3000));
     const seen = new Set(Array.isArray(body.seen) ? body.seen : []);
     let r = null;

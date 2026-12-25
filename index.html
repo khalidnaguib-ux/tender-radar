@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v38</title>
+<title>Tender Radar v39</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v38</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v39</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v38";
+var VER="Tender Radar v39";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -500,7 +500,7 @@ var SCANNING=false;
 function rR(){
  var R=radar(),list=R.items.slice();
  var h='<h2>Radar<button class="info" data-tip="rtip">i</button></h2><p class="sub">New tenders found for the company, scored by AI. Add the good ones, dismiss the rest.</p>'+
- '<div class="tip" id="rtip">The radar robot reads free public sources (World Bank, the EU TED portal and UNDP; UNGM blocks robots, so it has an Open link to check by hand) every day at 8:00 Cairo time, keeps aviation notices that are still open, and asks Gemini to score each one against the company\'s services. Opening the app shows its latest finds; tap Scan now for a fresh look. Nothing goes into Tenders until you tap Add.</div>'+
+ '<div class="tip" id="rtip">The radar robot reads free public sources (World Bank, the EU TED portal, UNDP and UK Find a Tender) and also searches the web with Google for matching tenders on other sites (Gulf and African authorities, airports, Etimad pages Google has listed) every day at 8:00 Cairo time. UNGM and Etimad block robots, so they have an Open link to check by hand. It keeps aviation notices that are still open, and asks Gemini to score each one against the company\'s services. Opening the app shows its latest finds; tap Scan now for a fresh look. Nothing goes into Tenders until you tap Add.</div>'+
  '<button class="scan" id="scan" type="button"'+(SCANNING?' disabled':'')+'>'+(SCANNING?'Scanning… (up to a minute)':'⟳ Scan now')+'</button>'+
  '<p class="src">'+(R.last?'Last scan: '+new Date(R.last).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+'<br>':'Not scanned yet<br>')+
  (R.sources||[]).map(function(x){return'<a href="#" class="srcl" data-s="'+esc(x.name)+'" style="color:inherit;text-decoration:none;border-bottom:1px dotted currentColor"><b>'+esc(x.name)+'</b> '+(x.ok?'✓ '+x.found+' open':'✗ '+(/429|busy/i.test(x.error||"")?'busy this morning':esc(String(x.error||"error").replace(/<[^>]+>/g," ").slice(0,60)))+(x.kept?', kept '+x.kept+' from before':''))+'</a>'}).join(' · ')+(R.note?'<br>'+esc(R.note):'')+'</p>';
@@ -514,7 +514,8 @@ function rR(){
  if(A&&A.summary){var sm=A.summary.replace(/^Subscriptions:\s*/,""),pi=sm.indexOf(" | Note: ");if(pi>=0){NOTE=sm.slice(pi+9);sm=sm.slice(0,pi)}sm.split("; ").forEach(function(kv){var i=kv.lastIndexOf(": ");if(i>0)ANS[kv.slice(0,i)]=kv.slice(i+2)})}
  function badge(v){return v==="Yes"?'<span class="pill" style="flex:none;background:#d9f2e3;color:#145c33">✓ Subscribed</span>':v==="No"?'<span class="pill" style="flex:none;background:#e7e8ea;color:#40454d">Not subscribed</span>':'<span class="pill" style="flex:none;opacity:.7">No answer yet</span>'}
  h+='<div class="grp">Sources</div><div class="card"><div class="ttl" style="margin-bottom:6px">Searched by the radar <span class="pill" style="background:#d9f2e3;color:#145c33;margin-left:4px">Free</span></div>'+
-  [["World Bank","World Bank"],["EU TED","EU TED"],["UNDP","UNDP"]].map(function(x){var st=(R.sources||[]).filter(function(y){return y.name===x[1]})[0],t=!st?"Next scan at 8:00":st.ok?"✓ "+st.found+" open notices":(/429|busy/i.test(st.error||"")?"Busy this morning":"Couldn't read it this time")+(st.kept?", kept "+st.kept+" from before":"");return'<div class="chk" style="padding:7px 2px"><span>'+esc(x[0])+'</span><span class="meta" style="margin:0;flex:none;'+(st&&!st.ok?'color:#b3261e':'')+'">'+esc(t)+'</span></div>'}).join('')+'<div class="chk" style="padding:7px 2px"><span>UNGM (UN, ICAO and others)<br><span class="meta" style="margin:0">Blocks automatic reading. Check it yourself</span></span><a class="meta" style="margin:0;flex:none;color:#e5a84b;font-weight:600" href="https://www.ungm.org/Public/Notice" target="_blank" rel="noopener">Open ↗</a></div>'+
+  [["World Bank","World Bank"],["EU TED","EU TED"],["UNDP","UNDP"],["UK Find a Tender","UK Find a Tender"],["Web search (Google, other sites)","Web search"]].map(function(x){var st=(R.sources||[]).filter(function(y){return y.name===x[1]})[0],t=!st?"Next scan at 8:00":st.ok?"✓ "+st.found+" open notices":(/429|busy/i.test(st.error||"")?"Busy this morning":"Couldn't read it this time")+(st.kept?", kept "+st.kept+" from before":"");return'<div class="chk" style="padding:7px 2px"><span>'+esc(x[0])+'</span><span class="meta" style="margin:0;flex:none;'+(st&&!st.ok?'color:#b3261e':'')+'">'+esc(t)+'</span></div>'}).join('')+'<div class="chk" style="padding:7px 2px"><span>UNGM (UN, ICAO and others)<br><span class="meta" style="margin:0">Blocks automatic reading. Check it yourself</span></span><a class="meta" style="margin:0;flex:none;color:#e5a84b;font-weight:600" href="https://www.ungm.org/Public/Notice" target="_blank" rel="noopener">Open ↗</a></div>'+
+  '<div class="chk" style="padding:7px 2px"><span>Etimad (Saudi government tenders)<br><span class="meta" style="margin:0">Blocks automatic reading. Check it yourself</span></span><a class="meta" style="margin:0;flex:none;color:#e5a84b;font-weight:600" href="https://tenders.etimad.sa/Tender/AllTendersForVisitor" target="_blank" rel="noopener">Open ↗</a></div>'+
   '<div class="ttl" style="margin:14px 0 6px">Need a subscription or login <span class="pill" style="background:#fdf0d4;color:#6b4b00;margin-left:4px">Paid</span></div>'+
   (A&&A.at?'<p class="meta" style="margin:0 0 6px">Eng. Reda answered on '+esc(new Date(A.at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))+'</p>':'<p class="meta" style="margin:0 0 6px">Waiting for Eng. Reda\'s answers from the letter.</p>')+
   PAID.map(function(x){return'<div class="chk" style="padding:8px 2px;align-items:center"><span><b style="font-weight:600">'+esc(x[0])+'</b><br><span class="meta" style="margin:0">'+esc(x[1])+'</span></span>'+badge(ANS[x[2]])+'</div>'}).join('')+
@@ -525,7 +526,9 @@ function rR(){
 function scan(auto){
  if(SCANNING||!S)return;if(!auto)SCANNING=true;rR();var R=radar();
  var seen=R.seen.concat(R.items.map(function(x){return x.id}));
- fetch(RADAR_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({seen:seen.slice(-3000),mode:auto?"latest":"live"})})
+ // Scan now: first the UK feed and the web search, each its own robot run (the robot skips them if they ran recently).
+ var pre=auto?Promise.resolve():["/extra-uk","/extra-web"].reduce(function(p,path){return p.then(function(){return fetch(RADAR_URL+path,{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).catch(function(){})})},Promise.resolve());
+ pre.then(function(){return fetch(RADAR_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({seen:seen.slice(-3000),mode:auto?"latest":"live"})})})
  .then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||("HTTP "+r.status));return d})})
  .then(function(d){var R=radar(),have={};R.items.forEach(function(x){have[x.id]=1});R.seen.forEach(function(k){have[k]=1});
   var added=0,at=d.at||new Date().toISOString();(d.items||[]).forEach(function(x){if(!have[x.id]){x.found=at;R.items.push(x);added++}});if(added)R.newAt=at;

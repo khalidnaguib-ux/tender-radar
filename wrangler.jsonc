@@ -3,8 +3,8 @@
   "main": "worker/worker.js",
   "compatibility_date": "2026-12-01",
   "vars": { "ALLOWED_ORIGIN": "https://khalidnaguib-ux.github.io" },
-  // Daily scan at 06:00 UTC = 08:00 Cairo (winter time)
-  "triggers": { "crons": ["0 6 * * *"] },
+  // 05:20 UTC UK Find a Tender, 05:40 UTC web search, 06:00 UTC = 08:00 Cairo the daily scan (each its own run)
+  "triggers": { "crons": ["20 5 * * *", "40 5 * * *", "0 6 * * *"] },
   "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "RadarStore" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RadarStore"] }]
 }
