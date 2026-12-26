@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v39</title>
+<title>Tender Radar v40</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v39</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v40</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v39";
+var VER="Tender Radar v40";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -302,12 +302,37 @@ function syncLetters(){if(!S)return;api("/admin/tender-letters").then(function(d
  var ch=JSON.stringify(V)!==JSON.stringify(S.votes||{});S.votes=V;delete S.reda;
  if(ch){S.votesAt=newest;save();render();if(newest>last&&last)toast("New answers on your tender letter")}}).catch(function(){})}
 
+/* ---------- answers email: when everyone has answered the tender letters, one email with all answers is sent from your Gmail ---------- */
+function mailBox(){var el=$("mailbox");if(!el)return;
+ api("/admin/mail-get",{}).then(function(m){var seen={},def=[];(S.letters||[]).forEach(function(x){var n=String(x.to||"").split("|")[0].trim();if(n&&!seen[n.toLowerCase()]){seen[n.toLowerCase()]=1;def.push(n)}});
+  var names=(m.expect&&m.expect.length?m.expect:def.slice(0,8)),ready=!!(m.url&&m.to),bt='class="btn" type="button" style="text-align:center"';
+  var st=!m.url?'<span style="color:#c98a1b">Not set up yet: do the 4 steps below once.</span>':!m.to?'<span style="color:#c98a1b">Add the email address to send to.</span>':
+   (m.sentAt?'✓ Sent to '+esc(m.sentTo)+' on '+esc(ago(m.sentAt))+'. ':'')+(m.waiting&&m.waiting.length?'Waiting for: <b>'+esc(m.waiting.join(", "))+'</b> ('+(names.length-m.waiting.length)+' of '+names.length+' answered).':names.length?'<b>All '+names.length+' have answered.</b>':'');
+  el.innerHTML='<b>📧 Answers email</b><div style="font-size:14px;margin:4px 0 6px">'+st+'</div>'+(m.lastError?'<div style="color:var(--bad);font-size:14px;margin:0 0 6px">Last try failed: '+esc(m.lastError)+'</div>':'')+
+   fld("Send to (your test email now, the tenders email later)",inp("ml-to",m.to,"email","name@example.com"))+
+   fld("Wait for these people (comma between names)",inp("ml-exp",names.join(", ")))+
+   '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0 8px"><input type="checkbox" id="ml-auto"'+(m.auto||!m.url?' checked':'')+' style="width:auto"> Send automatically when all of them have answered</label>'+
+   '<details'+(m.url?'':' open')+' style="margin:4px 0 8px"><summary style="cursor:pointer;font-weight:600">Set up the Gmail script (once, easiest on the computer)</summary><ol style="font-size:14px;padding-left:20px;margin:8px 0">'+
+   '<li>Tap <b>Copy the script</b>.<br><button '+bt+' id="ml-copy">Copy the script</button></li>'+
+   '<li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener"><b>Google Apps Script ↗</b></a> signed in with the Gmail that should send the email. Delete what is in the page and paste.</li>'+
+   '<li>Tap <b>Deploy</b> → <b>New deployment</b> → ⚙ <b>Web app</b>. Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b> → <b>Deploy</b> → <b>Authorize access</b> → choose your Gmail. Google warns that the app is not verified because you wrote it yourself: tap <b>Advanced</b> → <b>Go to … (unsafe)</b> → <b>Allow</b>.</li>'+
+   '<li>Copy the <b>Web app URL</b> it shows and paste it here:</li></ol>'+fld("Script link",inp("ml-url",m.url,"url","https://script.google.com/macros/s/…/exec"))+'</details>'+
+   '<button class="btn" type="button" id="ml-save" style="text-align:center;background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700">Save</button>'+
+   '<button '+bt+' id="ml-test">Send a test email (sample answers)</button>'+(ready?'<button '+bt+' id="ml-now">Send the real answers now</button>':'');
+  var body=function(){return{to:val("ml-to"),url:val("ml-url"),expect:val("ml-exp").split(/\s*[,،]\s*/).filter(Boolean),auto:$("ml-auto").checked}};
+  var go=function(path,msg,b){var x=body();if(b)Object.assign(x,b);return api("/admin/mail-set",x).then(function(){return path?api(path,{},40000):null}).then(function(){toast(msg);mailBox()}).catch(function(e){toast("Email: "+(e.message||e));mailBox()})};
+  $("ml-copy").onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(m.script):Promise.reject()).then(function(){toast("Script copied")},function(){prompt("Copy the script",m.script)})};
+  $("ml-save").onclick=function(){go(null,"Saved")};
+  $("ml-test").onclick=function(){go("/admin/mail-test","Test email sent: check the inbox (and Spam)")};
+  if($("ml-now"))$("ml-now").onclick=function(){var w=m.waiting||[];if(!confirm("Send the answers now to "+val("ml-to")+"?"+(w.length?"\n\nStill waiting for: "+w.join(", ")+".":"")))return;go("/admin/mail-send","Answers email sent")};
+ }).catch(function(e){el.innerHTML='<b>📧 Answers email</b><div class="meta" style="margin:4px 0 0;color:var(--bad)">Could not load: '+esc(e.message||String(e))+'</div>'})}
+
 var SRC_LETTER="https://khalidnaguib-ux.github.io/uats/letter/";
 function ago(at){try{return new Date(at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}catch(e){return at}}
 function lettersSheet(){
  openSheet("📬 Letters and replies",'<p class="sub">Loading…</p>');
  Promise.all([api("/admin/tender-letters"),api("/admin/asks").catch(function(){return{asks:[]}})]).then(function(both){var d=both[0],asks=both[1].asks||[];var mine={};(S.letters||[]).forEach(function(x){mine[x.id]=x});
-  var REPS=[];var h='<button class="btn" type="button" id="qb-new" style="text-align:center;background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700">✍️ New letter: ask anything</button>'+askSection(asks,REPS)+'<h4 style="margin:18px 0 6px">Tender letters · Interested / Not interested</h4>';
+  var REPS=[];var h='<button class="btn" type="button" id="qb-new" style="text-align:center;background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700">✍️ New letter: ask anything</button>'+askSection(asks,REPS)+'<h4 style="margin:18px 0 6px">Tender letters · Interested / Not interested</h4><div id="mailbox" style="border:1px solid var(--acc);border-radius:12px;padding:10px 12px;margin:0 0 12px"><b>📧 Answers email</b><div class="meta" style="margin:4px 0 0">Loading…</div></div>';
   var L=d.letters||[];if(!L.length)h+='<p class="sub">None yet. Create one from Tenders → ⇪ Export.</p>';
   L.forEach(function(x){var m=mine[x.id]||{},url=m.url||(LETTER_PAGE+"?id="+x.id),reps=letterReplies(x).slice().reverse();
    h+='<div style="border:1px solid var(--line,#e3e3e3);border-radius:12px;padding:10px 12px;margin:0 0 10px"><b>For '+esc(m.to||"(no name)")+'</b><div class="meta" style="margin:2px 0 6px">'+x.count+' tenders · created '+esc(ago(x.at))+' · <a href="'+esc(url)+'" target="_blank" rel="noopener">open ↗</a> · <a href="#" class="ltdel" data-id="'+esc(x.id)+'" style="color:var(--bad)">delete</a></div>';
@@ -328,7 +353,7 @@ function lettersSheet(){
    REPS.push(["Sources reply from "+(r.who||"someone"),det,{k:"s",rid:r.rid}]);
    h+='<div class="rep" data-i="'+(REPS.length-1)+'" style="cursor:pointer;border-top:1px solid var(--line,#e3e3e3);padding:8px 0 2px"><b>'+esc(r.who||"Someone (no name in the link)")+'</b> <span class="meta" style="margin:0">· '+esc(ago(r.at))+'</span> <span style="float:right;color:#c98a1b;font-weight:600;font-size:14px">Read ›</span><div style="font-size:14px;margin-top:4px">'+(yes.length?'✓ Subscribed: '+esc(yes.join(" · ")):'Subscribed to none')+'</div>'+(parts[1]?'<div style="font-size:14px;margin-top:4px"><i>Note:</i> '+esc(parts[1])+'</div>':'')+'</div>'});
   h+='<div style="border:1px dashed var(--line,#ccc);border-radius:12px;padding:10px 12px;margin-top:12px"><b>Send the sources letter to someone new</b>'+fld("Their name",inp("sl-to","","text","e.g. Eng. Reda"))+'<button class="btn" type="button" id="sl-copy" style="text-align:center">Copy their personal link</button></div>';
-  openSheet("📬 Letters and replies",h);
+  openSheet("📬 Letters and replies",h);mailBox();
   document.querySelectorAll("#shb .rep").forEach(function(el){el.onclick=function(){var R=REPS[+el.getAttribute("data-i")];openSheet(R[0],R[1]+'<button class="btn" type="button" id="rep-back" style="text-align:center;margin-top:14px">‹ Back to all letters</button><button class="btn" type="button" id="rep-del" style="text-align:center;color:var(--bad)">🗑 Delete this reply (e.g. a test)</button>');$("rep-back").onclick=lettersSheet;$("rep-del").onclick=function(){if(confirm("Delete this reply? Its answers are removed from the tenders too."))delReply(R[2])}}});
   $("qb-new").onclick=function(){askBuilder()};
   document.querySelectorAll("#shb .askcl").forEach(function(el){el.onclick=function(e){e.preventDefault();var c=el.getAttribute("data-c")==="1";if(c&&!confirm("Close this letter? The link will stop taking answers (you can reopen it)."))return;api("/admin/ask-close",{id:el.getAttribute("data-id"),closed:c}).then(function(){toast(c?"Letter closed":"Letter reopened");lettersSheet()}).catch(function(er){toast(er.message)})}});
