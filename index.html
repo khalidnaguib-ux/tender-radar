@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v41</title>
+<title>Tender Radar v42</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v41</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v42</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v41";
+var VER="Tender Radar v42";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -315,27 +315,31 @@ function trashBox(){var el=$("trashbox");if(!el)return;
 
 /* ---------- answers email: when everyone has answered the tender letters, one email with all answers is sent from your Gmail ---------- */
 function mailBox(){var el=$("mailbox");if(!el)return;
- api("/admin/mail-get",{}).then(function(m){var seen={},def=[];(S.letters||[]).forEach(function(x){var n=String(x.to||"").split("|")[0].trim();if(n&&!seen[n.toLowerCase()]){seen[n.toLowerCase()]=1;def.push(n)}});
-  var names=(m.expect&&m.expect.length?m.expect:def.slice(0,8)).slice().sort(function(a,b){return(/reda|رضا/i.test(b)?1:0)-(/reda|رضا/i.test(a)?1:0)}),ready=!!(m.url&&m.to),bt='class="btn" type="button" style="text-align:center"';
-  var st=!m.url?'<span style="color:#c98a1b">Not set up yet: do the 4 steps below once.</span>':!m.to?'<span style="color:#c98a1b">Add the email address to send to.</span>':
-   (m.sentAt?'✓ Sent to '+esc(m.sentTo)+' on '+esc(ago(m.sentAt))+'. ':'')+(m.waiting&&m.waiting.length?'Waiting for: <b>'+esc(m.waiting.join(", "))+'</b> ('+(names.length-m.waiting.length)+' of '+names.length+' answered).':names.length?'<b>All '+names.length+' have answered.</b>':'');
-  el.innerHTML='<b>📧 Answers email</b><div style="font-size:14px;margin:4px 0 6px">'+st+'</div>'+(m.lastError?'<div style="color:var(--bad);font-size:14px;margin:0 0 6px">Last try failed: '+esc(m.lastError)+'</div>':'')+
-   fld("Send to (your test email now, the tenders email later)",inp("ml-to",m.to,"email","name@example.com"))+
-   fld("Wait for these people (comma between names)",inp("ml-exp",names.join(", ")))+
-   '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0 8px"><input type="checkbox" id="ml-auto"'+(m.auto||!m.url?' checked':'')+' style="width:auto"> Send automatically when all of them have answered</label>'+
-   '<details'+(m.url?'':' open')+' style="margin:4px 0 8px"><summary style="cursor:pointer;font-weight:600">Set up the Gmail script (once, easiest on the computer)</summary><ol style="font-size:14px;padding-left:20px;margin:8px 0">'+
-   '<li>Tap <b>Copy the script</b>.<br><button '+bt+' id="ml-copy">Copy the script</button></li>'+
-   '<li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener"><b>Google Apps Script ↗</b></a> signed in with the Gmail that should send the email. Delete what is in the page and paste.</li>'+
-   '<li>Tap <b>Deploy</b> → <b>New deployment</b> → ⚙ <b>Web app</b>. Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b> → <b>Deploy</b> → <b>Authorize access</b> → choose your Gmail. Google warns that the app is not verified because you wrote it yourself: tap <b>Advanced</b> → <b>Go to … (unsafe)</b> → <b>Allow</b>.</li>'+
-   '<li>Copy the <b>Web app URL</b> it shows and paste it here:</li></ol>'+fld("Script link",inp("ml-url",m.url,"url","https://script.google.com/macros/s/…/exec"))+'</details>'+
-   '<button class="btn" type="button" id="ml-save" style="text-align:center;background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700">Save</button>'+
-   '<button '+bt+' id="ml-test">Send a test email (sample answers)</button>'+(ready?'<button '+bt+' id="ml-now">Send the real answers now</button>':'');
+ api("/admin/mail-get",{}).then(function(m){var names=(m.expect||[]).slice().sort(function(a,b){return(/reda|رضا/i.test(b)?1:0)-(/reda|رضا/i.test(a)?1:0)}),w=m.waiting||[],all=names.length&&!w.length,bt='class="btn" type="button" style="text-align:center"';
+  var st=!names.length?'Add the people to wait for.':w.length?'Waiting for: <b>'+esc(w.join(", "))+'</b> ('+(names.length-w.length)+' of '+names.length+' answered). You get a phone alert when the last one answers.':
+   (m.doneAt?'✓ All '+names.length+' answered. You opened the email on '+esc(ago(m.doneAt))+'.':'<b style="color:#1e8e4e">✓ All '+names.length+' have answered. The email is ready: tap the button below and press Send.</b>');
+  el.innerHTML='<b>📧 Answers email</b><div style="font-size:14px;margin:4px 0 8px">'+st+'</div>'+
+   '<button class="btn" type="button" id="ml-open" style="text-align:center;'+(all?'background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:700':'')+'">✉️ Open the email to '+esc(m.to||"…")+'</button>'+
+   '<button '+bt+' id="ml-copy2">📋 Copy the table (paste into Gmail)</button>'+
+   '<details style="margin:8px 0 0"><summary style="cursor:pointer;font-size:14px;font-weight:600">Settings</summary>'+
+   fld("Send to",inp("ml-to",m.to,"email","name@example.com"))+fld("Wait for these people (comma between names)",inp("ml-exp",names.join(", ")))+
+   '<button '+bt+' id="ml-save">Save</button>'+
+   '<details style="margin:8px 0"><summary style="cursor:pointer;font-size:14px">Automatic sending from Gmail (later, optional)</summary>'+(m.lastError?'<div style="color:var(--bad);font-size:14px;margin:6px 0">Last try failed: '+esc(m.lastError)+'</div>':'')+
+   '<label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0"><input type="checkbox" id="ml-auto"'+(m.auto&&m.url?' checked':'')+' style="width:auto"> Send it by itself when all have answered (needs the script)</label><ol style="font-size:14px;padding-left:20px;margin:8px 0">'+
+   '<li><button '+bt+' id="ml-copy">Copy the script</button></li><li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener"><b>Google Apps Script ↗</b></a>, delete what is there and paste.</li>'+
+   '<li><b>Deploy</b> → <b>New deployment</b> → ⚙ <b>Web app</b>, Execute as <b>Me</b>, access <b>Anyone</b> → <b>Deploy</b> → <b>Authorize</b> → <b>Advanced</b> → <b>Go to … (unsafe)</b> → <b>Allow</b>.</li><li>Paste the Web app URL here and tap Save.</li></ol>'+
+   fld("Script link",inp("ml-url",m.url,"url","https://script.google.com/macros/s/…/exec"))+(m.url?'<button '+bt+' id="ml-test">Send a test email (sample answers)</button>':'')+'</details></details>';
   var body=function(){return{to:val("ml-to"),url:val("ml-url"),expect:val("ml-exp").split(/\s*[,،]\s*/).filter(Boolean),auto:$("ml-auto").checked}};
-  var go=function(path,msg,b){var x=body();if(b)Object.assign(x,b);return api("/admin/mail-set",x).then(function(){return path?api(path,{},40000):null}).then(function(){toast(msg);mailBox()}).catch(function(e){toast("Email: "+(e.message||e));mailBox()})};
+  var go=function(path,msg){return api("/admin/mail-set",body()).then(function(){return path?api(path,{},40000):null}).then(function(){toast(msg);mailBox()}).catch(function(e){toast("Email: "+(e.message||e));mailBox()})};
+  var draft=function(done){return api("/admin/mail-draft",{done:!!done},20000)};
+  $("ml-open").onclick=function(){if(w.length&&!confirm("Still waiting for: "+w.join(", ")+".\n\nOpen the email anyway?"))return;
+   draft(true).then(function(d){location.href="mailto:"+encodeURIComponent(d.to).replace(/%40/g,"@")+"?subject="+encodeURIComponent(d.subject)+"&body="+encodeURIComponent(d.text);setTimeout(mailBox,1500)}).catch(function(e){toast("Email: "+(e.message||e))})};
+  $("ml-copy2").onclick=function(){draft(false).then(function(d){var ok=function(){toast("Table copied: open Gmail, write to "+d.to+" and paste")};
+   if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write)navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([d.html],{type:"text/html"}),"text/plain":new Blob([d.text],{type:"text/plain"})})]).then(ok,function(){navigator.clipboard.writeText(d.text).then(ok)});
+   else (navigator.clipboard?navigator.clipboard.writeText(d.text):Promise.reject()).then(ok,function(){prompt("Copy the email",d.text)})}).catch(function(e){toast("Email: "+(e.message||e))})};
   $("ml-copy").onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(m.script):Promise.reject()).then(function(){toast("Script copied")},function(){prompt("Copy the script",m.script)})};
   $("ml-save").onclick=function(){go(null,"Saved")};
-  $("ml-test").onclick=function(){if(!confirm("This sends a TEST email with sample answers to "+val("ml-to")+". Send it?"))return;go("/admin/mail-test","Test email sent: check the inbox (and Spam)")};
-  if($("ml-now"))$("ml-now").onclick=function(){var w=m.waiting||[];if(!confirm("Send the answers now to "+val("ml-to")+"?"+(w.length?"\n\nStill waiting for: "+w.join(", ")+".":"")))return;go("/admin/mail-send","Answers email sent")};
+  if($("ml-test"))$("ml-test").onclick=function(){if(!confirm("This sends a TEST email with sample answers to "+val("ml-to")+". Send it?"))return;go("/admin/mail-test","Test email sent")};
  }).catch(function(e){el.innerHTML='<b>📧 Answers email</b><div class="meta" style="margin:4px 0 0;color:var(--bad)">Could not load: '+esc(e.message||String(e))+'</div>'})}
 
 var SRC_LETTER="https://khalidnaguib-ux.github.io/uats/letter/";

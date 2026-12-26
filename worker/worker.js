@@ -473,6 +473,17 @@ export default {
     const cors = { "Access-Control-Allow-Origin": ok ? origin : "null", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization", "Vary": "Origin" };
     const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
     if (request.method === "OPTIONS") return new Response(null, { status: ok ? 204 : 403, headers: cors });
+    // Phone alert from the letters robot (uats): "everyone has answered". It carries that robot's key; the first key seen
+    // is kept and later alerts must match it. At most one alert every 10 minutes.
+    if (request.method === "POST" && new URL(request.url).pathname === "/notify") {
+      const st = env.STORE.get(env.STORE.idFromName("main")); let b = {}; try { b = await request.json(); } catch (e) {}
+      const key = String(b.key || ""), have = await st.get("notifyKey"); if (key.length < 20) return new Response("no", { status: 403 });
+      if (!have) await st.put("notifyKey", key); else if (have !== key) return new Response("no", { status: 403 });
+      const last = await st.get("notifyAt"); if (last && Date.now() - last < 600e3) return new Response("later");
+      await st.put("notifyAt", Date.now());
+      const r = await pushAll(st, { n: 1, body: String(b.body || "New answers on your tender letter").slice(0, 160) });
+      return new Response(JSON.stringify(r), { headers: { "Content-Type": "application/json" } });
+    }
     if (!ok) return json({ error: "origin not allowed" }, 403);
     if (request.method === "GET" && new URL(request.url).pathname === "/diag") {
       const L = (await env.STORE.get(env.STORE.idFromName("main")).get("latest")) || {}, by = {};
