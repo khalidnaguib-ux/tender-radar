@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tender Radar v40</title>
+<title>Tender Radar v41</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -153,7 +153,7 @@ h2{font-size:21px;margin:2px 0 2px}
 <div class="app" id="app" hidden>
 <header>
  <img class="logo" src="icon-512.png" alt="">
- <div class="t"><b id="ver">Tender Radar v40</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
+ <div class="t"><b id="ver">Tender Radar v41</b><small><span class="dot" id="dot"></span><span id="sync">Saved</span></small></div>
  <button class="hb" id="more" type="button" aria-label="More">⋯</button>
 </header>
 <main>
@@ -182,7 +182,7 @@ h2{font-size:21px;margin:2px 0 2px}
 
 <script>
 (function(){
-var VER="Tender Radar v40";
+var VER="Tender Radar v41";
 var OWNER="gangahoria@gmail.com";
 var CFG={apiKey:"AIzaSyBcpomaJDWWF9iSFbOcVcwNOf_Qv9JUypQ",authDomain:"tender-radar-30df4.firebaseapp.com",projectId:"tender-radar-30df4",storageBucket:"tender-radar-30df4.firebasestorage.app",messagingSenderId:"366572104650",appId:"1:366572104650:web:8ea76cedea51b059597d33"};
 // The previous home of the data (shared Firebase project). Used only by the one-time "Bring my data over".
@@ -302,6 +302,17 @@ function syncLetters(){if(!S)return;api("/admin/tender-letters").then(function(d
  var ch=JSON.stringify(V)!==JSON.stringify(S.votes||{});S.votes=V;delete S.reda;
  if(ch){S.votesAt=newest;save();render();if(newest>last&&last)toast("New answers on your tender letter")}}).catch(function(){})}
 
+/* ---------- Recently deleted letters (30 days) and bringing back letters deleted before this list existed ---------- */
+function trashBox(){var el=$("trashbox");if(!el)return;
+ api("/admin/trash-list",{}).then(function(d){var T=d.trash||[],dt=new Date();dt.setHours(1,0,0,0);var pad=function(n){return(n<10?"0":"")+n},dv=dt.getFullYear()+"-"+pad(dt.getMonth()+1)+"-"+pad(dt.getDate())+"T01:00";
+  el.innerHTML='<h4 style="margin:0 0 6px">↶ Recently deleted</h4>'+(T.length?T.map(function(x,i){return'<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line,#e3e3e3);font-size:14px"><span>'+esc(x.label)+'<br><span class="meta" style="margin:0">deleted '+esc(ago(x.at))+'</span></span><a href="#" class="trs" data-i="'+i+'" style="color:var(--acc);font-weight:700;flex:none">Restore</a></div>'}).join(''):'<p class="sub" style="margin:0 0 6px">Nothing deleted in the last 30 days. Deleted letters wait here for 30 days.</p>')+
+   '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:14px;font-weight:600">A letter deleted before this list existed?</summary><p class="sub">Every letter deleted after this time comes back with all its replies. Everything else stays as it is now.</p>'+fld("Deleted after",'<input id="ud-at" type="datetime-local" value="'+dv+'">')+'<button class="btn" type="button" id="ud-go" style="text-align:center">Bring them back</button></details>';
+  document.querySelectorAll("#trashbox .trs").forEach(function(a){a.onclick=function(e){e.preventDefault();var x=T[+a.getAttribute("data-i")];api("/admin/trash-restore",{key:x.key,at:x.at}).then(function(){toast("Restored");syncLetters();lettersSheet()}).catch(function(e){toast(e.message)})}});
+  $("ud-go").onclick=function(){var v=val("ud-at");if(!v)return;var t=new Date(v);if(!confirm("Bring back every letter deleted after "+t.toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+"?"))return;
+   $("ud-go").disabled=true;$("ud-go").textContent="Bringing them back…";
+   api("/admin/undo-delete",{at:t.toISOString()},60000).then(function(r){var n=(r.restored||[]).length;toast(n?"Brought back: "+r.restored.map(function(x){return x.title}).join(", "):"No deleted letters found after that time");syncLetters();lettersSheet()}).catch(function(e){toast("Could not bring back: "+(e.message||e));$("ud-go").disabled=false;$("ud-go").textContent="Bring them back"})}
+ }).catch(function(){el.innerHTML=""})}
+
 /* ---------- answers email: when everyone has answered the tender letters, one email with all answers is sent from your Gmail ---------- */
 function mailBox(){var el=$("mailbox");if(!el)return;
  api("/admin/mail-get",{}).then(function(m){var seen={},def=[];(S.letters||[]).forEach(function(x){var n=String(x.to||"").split("|")[0].trim();if(n&&!seen[n.toLowerCase()]){seen[n.toLowerCase()]=1;def.push(n)}});
@@ -353,7 +364,8 @@ function lettersSheet(){
    REPS.push(["Sources reply from "+(r.who||"someone"),det,{k:"s",rid:r.rid}]);
    h+='<div class="rep" data-i="'+(REPS.length-1)+'" style="cursor:pointer;border-top:1px solid var(--line,#e3e3e3);padding:8px 0 2px"><b>'+esc(r.who||"Someone (no name in the link)")+'</b> <span class="meta" style="margin:0">· '+esc(ago(r.at))+'</span> <span style="float:right;color:#c98a1b;font-weight:600;font-size:14px">Read ›</span><div style="font-size:14px;margin-top:4px">'+(yes.length?'✓ Subscribed: '+esc(yes.join(" · ")):'Subscribed to none')+'</div>'+(parts[1]?'<div style="font-size:14px;margin-top:4px"><i>Note:</i> '+esc(parts[1])+'</div>':'')+'</div>'});
   h+='<div style="border:1px dashed var(--line,#ccc);border-radius:12px;padding:10px 12px;margin-top:12px"><b>Send the sources letter to someone new</b>'+fld("Their name",inp("sl-to","","text","e.g. Eng. Reda"))+'<button class="btn" type="button" id="sl-copy" style="text-align:center">Copy their personal link</button></div>';
-  openSheet("📬 Letters and replies",h);mailBox();
+  h+='<div id="trashbox" style="border-top:1px solid var(--line,#e3e3e3);margin-top:18px;padding-top:10px"></div>';
+  openSheet("📬 Letters and replies",h);mailBox();trashBox();
   document.querySelectorAll("#shb .rep").forEach(function(el){el.onclick=function(){var R=REPS[+el.getAttribute("data-i")];openSheet(R[0],R[1]+'<button class="btn" type="button" id="rep-back" style="text-align:center;margin-top:14px">‹ Back to all letters</button><button class="btn" type="button" id="rep-del" style="text-align:center;color:var(--bad)">🗑 Delete this reply (e.g. a test)</button>');$("rep-back").onclick=lettersSheet;$("rep-del").onclick=function(){if(confirm("Delete this reply? Its answers are removed from the tenders too."))delReply(R[2])}}});
   $("qb-new").onclick=function(){askBuilder()};
   document.querySelectorAll("#shb .askcl").forEach(function(el){el.onclick=function(e){e.preventDefault();var c=el.getAttribute("data-c")==="1";if(c&&!confirm("Close this letter? The link will stop taking answers (you can reopen it)."))return;api("/admin/ask-close",{id:el.getAttribute("data-id"),closed:c}).then(function(){toast(c?"Letter closed":"Letter reopened");lettersSheet()}).catch(function(er){toast(er.message)})}});
