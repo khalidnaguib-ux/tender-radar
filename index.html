@@ -316,7 +316,7 @@ function trashBox(){var el=$("trashbox");if(!el)return;
 /* ---------- answers email: when everyone has answered the tender letters, one email with all answers is sent from your Gmail ---------- */
 function mailBox(){var el=$("mailbox");if(!el)return;
  api("/admin/mail-get",{}).then(function(m){var seen={},def=[];(S.letters||[]).forEach(function(x){var n=String(x.to||"").split("|")[0].trim();if(n&&!seen[n.toLowerCase()]){seen[n.toLowerCase()]=1;def.push(n)}});
-  var names=(m.expect&&m.expect.length?m.expect:def.slice(0,8)),ready=!!(m.url&&m.to),bt='class="btn" type="button" style="text-align:center"';
+  var names=(m.expect&&m.expect.length?m.expect:def.slice(0,8)).slice().sort(function(a,b){return(/reda|رضا/i.test(b)?1:0)-(/reda|رضا/i.test(a)?1:0)}),ready=!!(m.url&&m.to),bt='class="btn" type="button" style="text-align:center"';
   var st=!m.url?'<span style="color:#c98a1b">Not set up yet: do the 4 steps below once.</span>':!m.to?'<span style="color:#c98a1b">Add the email address to send to.</span>':
    (m.sentAt?'✓ Sent to '+esc(m.sentTo)+' on '+esc(ago(m.sentAt))+'. ':'')+(m.waiting&&m.waiting.length?'Waiting for: <b>'+esc(m.waiting.join(", "))+'</b> ('+(names.length-m.waiting.length)+' of '+names.length+' answered).':names.length?'<b>All '+names.length+' have answered.</b>':'');
   el.innerHTML='<b>📧 Answers email</b><div style="font-size:14px;margin:4px 0 6px">'+st+'</div>'+(m.lastError?'<div style="color:var(--bad);font-size:14px;margin:0 0 6px">Last try failed: '+esc(m.lastError)+'</div>':'')+
