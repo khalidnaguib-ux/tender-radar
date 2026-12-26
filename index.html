@@ -334,7 +334,7 @@ function mailBox(){var el=$("mailbox");if(!el)return;
   var go=function(path,msg,b){var x=body();if(b)Object.assign(x,b);return api("/admin/mail-set",x).then(function(){return path?api(path,{},40000):null}).then(function(){toast(msg);mailBox()}).catch(function(e){toast("Email: "+(e.message||e));mailBox()})};
   $("ml-copy").onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(m.script):Promise.reject()).then(function(){toast("Script copied")},function(){prompt("Copy the script",m.script)})};
   $("ml-save").onclick=function(){go(null,"Saved")};
-  $("ml-test").onclick=function(){go("/admin/mail-test","Test email sent: check the inbox (and Spam)")};
+  $("ml-test").onclick=function(){if(!confirm("This sends a TEST email with sample answers to "+val("ml-to")+". Send it?"))return;go("/admin/mail-test","Test email sent: check the inbox (and Spam)")};
   if($("ml-now"))$("ml-now").onclick=function(){var w=m.waiting||[];if(!confirm("Send the answers now to "+val("ml-to")+"?"+(w.length?"\n\nStill waiting for: "+w.join(", ")+".":"")))return;go("/admin/mail-send","Answers email sent")};
  }).catch(function(e){el.innerHTML='<b>📧 Answers email</b><div class="meta" style="margin:4px 0 0;color:var(--bad)">Could not load: '+esc(e.message||String(e))+'</div>'})}
 
